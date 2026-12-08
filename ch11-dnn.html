@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>11. Deep Neural Network — rl notebook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,400..700,0..100,0..1&family=Gaegu:wght@400;700&family=Geist:wght@400;500&family=Gowun+Dodum&family=JetBrains+Mono&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script defer src="assets/app.js"></script>
+<script defer src="assets/widgets.js"></script>
+<script defer src="assets/widgets2.js?v=4"></script>
+<script defer src="assets/anim.js"></script>
+<script defer src="assets/notes.js"></script>
+</head>
+<body data-ch="11">
+
+<div class="wrap">
+  <div class="hero">
+    <span class="kicker">lecture 11 · 보강: 딥러닝 기초</span>
+    <h1 class="display">deep neural<br>network</h1>
+    <p class="lede">10장의 "비선형 근사기"가 바로 신경망이에요. 퍼셉트론에서 시작해 XOR을 푸는 다층 퍼셉트론, <span class="mk">순전파 → 손실 → 역전파</span> 손계산, 그리고 이미지(아타리 화면)를 처리하는 CNN의 합성곱·패딩·스트라이드·풀링까지.</p>
+    <div class="meta">원본: 11.DNN.pdf (22 slides) · Hyelim Shin, PNU IE</div>
+    <div data-sticker="ghost" data-rot="-9" style="right:8%;top:70px;width:66px;height:76px"></div>
+    <div data-sticker="heart" data-rot="12" style="right:19%;top:200px;width:64px;height:58px"></div>
+  </div>
+
+  <div class="page-grid">
+    <aside class="toc"></aside>
+    <main class="lesson">
+
+<h2 class="part-title"><small>part 1</small>from perceptron to mlp</h2>
+
+<section class="card tint" id="perceptron" data-toc="퍼셉트론">
+  <h2>Perceptron <span class="ko">뉴런 하나</span></h2>
+  <span class="slide-ref">p.2 – 4</span>
+  <p>뉴런은 수상돌기로 신호를 받고, 합친 신호가 임계값을 넘으면 축삭으로 신호를 보내요. 인공 뉴런: 입력 \(x\), 가중치 \(W\), 편향 \(b\), 출력 \(y\).</p>
+  <div class="eq">\[ y = \begin{cases} 1 & \text{if } \sum_{i}^{n}W_ix_i + b \ge 0\\ 0 & \text{if } \sum_{i}^{n}W_ix_i + b < 0 \end{cases} \quad \text{(계단 함수)} \]</div>
+</section>
+
+<section class="card" id="activation" data-toc="활성화 함수">
+  <h2>Activation Function <span class="ko">입력을 변환해 출력</span></h2>
+  <span class="slide-ref">p.5</span>
+  <div class="tbl-wrap"><table class="t">
+    <thead><tr><th>함수</th><th>식</th><th>값 범위 · 메모</th></tr></thead>
+    <tbody>
+      <tr><td>Step</td><td>\(\mathbf 1(z \ge 0)\)</td><td>{0, 1}, 미분 불가 → 역전파 못 씀</td></tr>
+      <tr><td>Sigmoid (logistic)</td><td>\(\sigma(z) = 1/(1+e^{-z})\)</td><td>(0, 1), \(\sigma' = \sigma(1-\sigma)\)</td></tr>
+      <tr><td>Tanh</td><td>\(\tanh z\)</td><td>(−1, 1)</td></tr>
+      <tr><td>ReLU</td><td>\(\max(0, z)\)</td><td>[0, ∞), DQN 코드(12장)의 은닉층</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="card" id="xor" data-toc="XOR과 다층 퍼셉트론">
+  <h2>Limitation of Perceptron → MLP <span class="ko">XOR은 직선 하나로 못 나눈다</span></h2>
+  <span class="slide-ref">p.6 – 7</span>
+  <p>퍼셉트론 하나는 직선(초평면) 하나로 나누는 것밖에 못 해요. XOR은 (0,1)·(1,0)만 1이라 직선 하나로 분리 불가. → 층을 쌓아요: \(s_1 = \mathrm{NAND}(x_1,x_2)\), \(s_2 = \mathrm{OR}(x_1,x_2)\), \(y = \mathrm{AND}(s_1, s_2)\).</p>
+  <div class="tbl-wrap"><table class="t" style="max-width:420px">
+    <thead><tr><th>x₁</th><th>x₂</th><th>s₁ (NAND)</th><th>s₂ (OR)</th><th>y (AND)</th></tr></thead>
+    <tbody><tr><td>0</td><td>0</td><td>1</td><td>0</td><td>0</td></tr><tr><td>1</td><td>0</td><td>1</td><td>1</td><td>1</td></tr><tr><td>0</td><td>1</td><td>1</td><td>1</td><td>1</td></tr><tr><td>1</td><td>1</td><td>0</td><td>1</td><td>0</td></tr></tbody>
+  </table></div>
+  <p>입력층 → 은닉층 → 출력층. 은닉층이 2개 이상이면 <b>DNN</b>, 그런 망을 학습하는 것이 <b>딥러닝</b> (MLP 말고도 CNN 등 여러 구조).</p>
+</section>
+
+<section class="card" id="dl" data-toc="(지도) 딥러닝과 손실">
+  <h2>(Supervised) Deep Learning <span class="ko">가중치 탐색 = 손실 최소화</span></h2>
+  <span class="slide-ref">p.8 – 9</span>
+  <p>학습 = 고정된 네트워크의 가중치 \(w\)를 훈련 데이터에 가장 잘 맞도록 찾는 것. "잘 맞음"은 손실 \(L(w)\)로 측정:</p>
+  <div class="eq">\[ \text{MSE} = \frac1n\sum_{i=1}^n(\hat y_i - y_i)^2, \qquad \text{Cross-entropy} = -\frac1n\sum_{i=1}^{n}\sum_{j=1}^{k}y_{ij}\log p_{ij} \]</div>
+  <p>\(L(w)\)를 <b>경사 하강</b>(07장 옵티마이저)으로 줄이고, 기울기 \(\nabla_wL\)은 <b>역전파</b>로 계산해요.</p>
+</section>
+
+<h2 class="part-title"><small>part 2</small>forward &amp; backward</h2>
+
+<section class="card" id="forward" data-toc="순전파 손계산">
+  <h2>Forward Propagation <span class="ko">입력 → 출력 → 손실</span></h2>
+  <span class="slide-ref">p.10 – 11</span>
+  <p>입력 \(x = (0.1, 0.2)\), 정답 \(y = (0.4, 0.6)\), 활성화 = 시그모이드, 편향 없음. 가중치: \(W_1 = 0.3, W_2 = 0.25\) (→h₁), \(W_3 = 0.4, W_4 = 0.35\) (→h₂), \(W_5 = 0.45, W_6 = 0.4\) (→ŷ₁), \(W_7 = 0.7, W_8 = 0.6\) (→ŷ₂).</p>
+  <div class="eq">\[ \begin{aligned}
+  z_1 &= 0.3(0.1) + 0.25(0.2) = 0.08, & h_1 &= \sigma(0.08) = 0.52\\
+  z_2 &= 0.4(0.1) + 0.35(0.2) = 0.11, & h_2 &= \sigma(0.11) = 0.53\\
+  z_3 &= 0.45(0.52) + 0.4(0.53) = 0.45, & \hat y_1 &= \sigma(0.45) = 0.61\\
+  z_4 &= 0.7(0.52) + 0.6(0.53) = 0.68, & \hat y_2 &= \sigma(0.68) = 0.66
+  \end{aligned} \]
+  \[ L_1 = \tfrac12(0.61 - 0.4)^2 = 0.022,\quad L_2 = \tfrac12(0.66 - 0.6)^2 = 0.002,\quad L_{total} = 0.024 \]</div>
+</section>
+
+<section class="card" id="backprop" data-toc="역전파 손계산">
+  <h2>BackPropagation <span class="ko">연쇄 법칙으로 거꾸로</span></h2>
+  <span class="slide-ref">p.12</span>
+  <div class="eq">\[ W_5' = W_5 - \alpha\frac{\partial L_{total}}{\partial W_5}, \qquad \frac{\partial L_{total}}{\partial W_5} = \frac{\partial L_{total}}{\partial\hat y_1}\times\frac{\partial\hat y_1}{\partial z_3}\times\frac{\partial z_3}{\partial W_5} \]
+  \[ = \underbrace{(\hat y_1 - y_1)}_{0.21}\times\underbrace{\hat y_1(1-\hat y_1)}_{0.24}\times\underbrace{h_1}_{0.52} = 0.026 \]</div>
+  <p>슬라이드는 \(\alpha\)를 주지 않았어요. 예를 들어 \(\alpha = 0.5\)면 \(W_5' = 0.45 - 0.5\times0.026 = 0.437\).</p>
+  <div class="note"><span class="hand">은닉층 가중치는?</span>\(W_1\)은 \(h_1\)을 거쳐 <b>두 출력 모두</b>에 영향 → 두 경로의 오차를 더해요: \(\frac{\partial L}{\partial W_1} = (\delta_3W_5 + \delta_4W_7)\,h_1(1-h_1)\,x_1\), \(\delta_3 = (\hat y_1 - y_1)\hat y_1(1-\hat y_1)\). 위젯에서 8개 기울기를 모두 확인하고, "업데이트 적용"을 눌러 손실이 줄어드는 걸 보세요.</div>
+  <div data-widget="backprop"></div>
+</section>
+
+<h2 class="part-title"><small>part 3</small>convolutional neural network</h2>
+
+<section class="card" id="cnn" data-toc="CNN이 필요한 이유">
+  <h2>Convolutional Neural Network <span class="ko">이미지는 펴면 공간 정보가 사라진다</span></h2>
+  <span class="slide-ref">p.13 – 14</span>
+  <p>합성곱 층이 주로 쌓인 네트워크. 이미지를 MLP에 넣으려고 한 줄 벡터로 펴면 "위아래로 이웃한 픽셀"이라는 <b>공간 정보</b>가 보존되기 어려워요. 12장에서 아타리 화면을 입력으로 받을 때 쓰여요.</p>
+</section>
+
+<section class="card" id="conv" data-toc="합성곱 연산 + 실습">
+  <h2>Convolution Operation <span class="ko">커널을 밀면서 가중합</span></h2>
+  <span class="slide-ref">p.15 – 19</span>
+  <p>커널(= 필터 = 가중치 행렬)이 입력 위를 가로·세로로 이동하며, 각 위치에서 겹친 영역의 <b>원소별 곱의 합</b>을 하나 출력해요.</p>
+  <div class="cols">
+    <div class="box"><h4>입력 5×5</h4><pre class="code" style="margin:0">1 2 3 4 5
+2 1 0 1 2
+3 0 1 1 0
+1 4 1 1 2
+2 1 1 0 0</pre></div>
+    <div class="box"><h4>커널 3×3</h4><pre class="code" style="margin:0">1 0 1
+1 0 1
+0 1 0</pre></div>
+    <div class="box"><h4>출력 3×3</h4><pre class="code" style="margin:0"> 6  9 11
+10  4  4
+ 7  7  4</pre></div>
+  </div>
+  <p>왼쪽 위: \(1\cdot1 + 3\cdot1 + 2\cdot1 + 0\cdot1 + 0\cdot1 = 6\). 오른쪽으로 한 칸: \(2+4+1+1+1 = 9\). (슬라이드는 6, 9, 11, 10까지 보여 줘요.)</p>
+  <ul><li><b>Padding</b>: 가장자리에 새 값(보통 0)을 덧대고 똑같이 계산 → 출력 크기 유지·가장자리 정보 보존</li><li><b>Stride</b>: 커널이 한 번에 움직이는 칸 수</li></ul>
+  <div class="eq">\[ \text{출력 크기} = \Big\lfloor\frac{n + 2p - k}{s}\Big\rfloor + 1 \qquad (5 + 0 - 3)/1 + 1 = 3,\quad (5 + 2 - 3)/2 + 1 = 3 \]</div>
+  <div data-widget="conv"></div>
+</section>
+
+<section class="card" id="channels" data-toc="3D 입력(채널) · 풀링">
+  <h2>3D Inputs &amp; Pooling <span class="ko">RGB 채널, 맥스 풀링</span></h2>
+  <span class="slide-ref">p.20 – 22</span>
+  <p><b>채널</b>: RGB 이미지는 2D 신호가 3장(채널). 커널도 채널 수만큼(예: 3×2×2) 두고, 채널별 합성곱 결과를 <b>더해서</b> 출력 한 장을 만들어요. 슬라이드 예: 채널별 2×2 결과 \(\begin{bmatrix}1&3\\0&5\end{bmatrix} + \begin{bmatrix}6&6\\4&2\end{bmatrix} + \begin{bmatrix}1&0\\0&1\end{bmatrix} = \begin{bmatrix}8&9\\4&8\end{bmatrix}\) (1×2×2).</p>
+  <p><b>Max pooling</b>: 각 영역의 최댓값만 남겨 ① 다운샘플링 ② 작은 이동에 거의 불변. 예) 4×4 → 2×2:</p>
+  <div class="cols"><div class="box"><pre class="code" style="margin:0">5 2 | 3 4
+2 1 | 0 1
+----+----
+3 7 | 9 5
+1 4 | 1 8</pre></div><div class="box"><pre class="code" style="margin:0">5 4
+7 9</pre></div></div>
+  <p>AlexNet: 합성곱 + 풀링을 여러 번 쌓고 마지막에 완전연결층으로 분류하는 대표 구조.</p>
+</section>
+
+<section class="card tint" id="quiz11" data-toc="셀프 체크 퀴즈">
+  <h2>Self-check <span class="ko">스스로 확인하기</span></h2>
+  <details class="quiz"><summary>퍼셉트론 하나로 XOR 을 못 푸는 이유와 해결은?</summary>
+    <div class="ans">직선 하나로 나눌 수 없는(선형 분리 불가) 문제라서. 은닉층을 두어 NAND·OR 을 만들고 AND 로 합치면 됨(MLP).</div></details>
+  <details class="quiz"><summary>시그모이드의 도함수는?</summary>
+    <div class="ans">\(\sigma'(z) = \sigma(z)(1-\sigma(z))\).</div></details>
+  <details class="quiz"><summary>예제에서 ∂L/∂W₅ 의 세 인수는?</summary>
+    <div class="ans">\((\hat y_1 - y_1) = 0.21\), \(\hat y_1(1-\hat y_1) = 0.24\), \(h_1 = 0.52\) → 0.026.</div></details>
+  <details class="quiz"><summary>입력 7×7, 커널 3×3, 패딩 1, 스트라이드 2 의 출력 크기는?</summary>
+    <div class="ans">\(\lfloor(7 + 2 - 3)/2\rfloor + 1 = 4\) → 4×4.</div></details>
+  <details class="quiz"><summary>맥스 풀링의 두 가지 효과는?</summary>
+    <div class="ans">다운샘플링(크기 축소)과 작은 평행이동에 대한 근사 불변성.</div></details>
+<div class="quiz-cta"><div class="qc-text"><span class="hand">다 풀어 봤으면?</span><b>11장 퀴즈로 진짜 실력 확인하기</b><span>순전파·역전파 숫자 계산, 합성곱 출력 크기까지. 바로 채점하고 틀린 건 오답노트에 모아 줘요.</span></div><div class="qc-btns"><a class="pill" href="quiz.html?ch=11">11장 퀴즈 풀기 →</a><a class="pill small" href="quiz.html?ch=all">전체 퀴즈</a></div></div>
+</section>
+
+<nav class="ch-nav"></nav>
+    </main>
+  </div>
+</div>
+</body>
+</html>

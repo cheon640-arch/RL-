@@ -640,3 +640,6 @@ a.ch-card .rev-count { position: absolute; right: 18px; bottom: 18px; font-famil
   .note-dock .dock-colors .dot { width: 18px; height: 18px; }
   .note-dock .dock-hint { position: fixed; left: 8px; right: 8px; bottom: 62px; white-space: normal; }
 }
+.hint { font-family: var(--font-ui); font-size: 14px; color: var(--muted); margin: 8px 0; }
+.fix { background: #fff1e6; border: 1.5px dashed var(--orange); border-radius: 10px; padding: 10px 14px; margin: 12px 0; font-size: 15px; }
+.fix b.t { color: var(--orange); display: block; font-family: var(--font-hand); font-size: 20px; }

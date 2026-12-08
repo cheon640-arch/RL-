@@ -6,6 +6,12 @@
     { id: '04', file: 'ch04-dp.html', title: 'DP' },
     { id: '05', file: 'ch05-mc.html', title: 'Monte Carlo' },
     { id: '06', file: 'ch06-td.html', title: 'TD' },
+    { id: '07', file: 'ch07-optimizer.html', title: 'Optimizer' },
+    { id: '08', file: 'ch08-pg.html', title: 'Policy Gradient' },
+    { id: '09', file: 'ch09-ac.html', title: 'Actor-Critic' },
+    { id: '10', file: 'ch10-fa.html', title: 'Function Approx.' },
+    { id: '11', file: 'ch11-dnn.html', title: 'DNN' },
+    { id: '12', file: 'ch12-dqn.html', title: 'DQN' },
   ];
   window.RL_CHAPTERS = CHAPTERS;
 
@@ -158,6 +164,9 @@
   document.addEventListener('DOMContentLoaded', () => {
     const chId = document.body.dataset.ch || '';
     document.body.insertAdjacentHTML('afterbegin', header(chId || document.body.dataset.page || ''));
+    // 탭이 가로 스크롤될 때 지금 장 탭이 보이도록
+    const act = document.querySelector('.chapter-tabs a.active'), bar = act && act.parentElement;
+    if (act && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = act.offsetLeft - (bar.clientWidth - act.offsetWidth) / 2;
     document.body.insertAdjacentHTML('beforeend', footer());
     placeStickers(document);
     if (chId) { buildToc(chId); if (CHAPTERS.some(c => c.id === chId)) chapterNav(chId); }

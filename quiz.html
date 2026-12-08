@@ -147,7 +147,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const Q = window.RL_QUIZ, S = window.RL_STORE;
   const $ = id => document.getElementById(id);
   const render = el => window.RL_RENDER_MATH && window.RL_RENDER_MATH(el);
-  const CH = [['all', '전체'], ['02', '02 MDP'], ['03', '03 Bellman'], ['04', '04 DP'], ['05', '05 MC'], ['06', '06 TD']];
+  const CH = [['all', '전체'], ['02', '02 MDP'], ['03', '03 Bellman'], ['04', '04 DP'], ['05', '05 MC'], ['06', '06 TD'], ['07', '07 Optimizer'], ['08', '08 PG'], ['09', '09 AC'], ['10', '10 FA'], ['11', '11 DNN'], ['12', '12 DQN']];
   const typeName = { mc: '객관식', multi: '복수 선택', ox: 'OX', num: '계산' };
   const tyOf = q => q.type === 'multi' ? 'mc' : q.type;
   let chSel = S.get('quiz-ch') || 'all';

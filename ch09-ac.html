@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09. Actor-Critic — rl notebook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,400..700,0..100,0..1&family=Gaegu:wght@400;700&family=Geist:wght@400;500&family=Gowun+Dodum&family=JetBrains+Mono&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script defer src="assets/app.js"></script>
+<script defer src="assets/widgets.js"></script>
+<script defer src="assets/widgets2.js?v=4"></script>
+<script defer src="assets/anim.js"></script>
+<script defer src="assets/notes.js"></script>
+</head>
+<body data-ch="09">
+
+<div class="wrap">
+  <div class="hero">
+    <span class="kicker">lecture 09 · 배우(actor)와 비평가(critic)</span>
+    <h1 class="display">actor<br>critic</h1>
+    <p class="lede">REINFORCE는 에피소드가 끝날 때까지 기다리고 분산도 컸죠. <span class="mk">Critic이 가치함수를 부트스트래핑으로 배우고</span>, Actor는 critic이 알려 주는 방향(TD 오차)으로 정책을 매 스텝 고쳐요. 정책 경사 정리, 그리고 끝이 없는 continuing task의 average reward까지.</p>
+    <div class="meta">원본: 09.Actor_Critic.pdf (17 slides) · Hyelim Shin, PNU IE</div>
+    <div data-sticker="bolt" data-rot="-9" style="right:8%;top:70px;width:56px;height:74px"></div>
+    <div data-sticker="ghost" data-rot="12" style="right:19%;top:200px;width:66px;height:76px"></div>
+  </div>
+
+  <div class="page-grid">
+    <aside class="toc"></aside>
+    <main class="lesson">
+
+<h2 class="part-title"><small>part 1</small>episodic</h2>
+
+<section class="card tint" id="types" data-toc="Actor와 Critic">
+  <h2>Actor-Critic <span class="ko">정책과 가치를 둘 다 명시적으로</span></h2>
+  <span class="slide-ref">p.2 – 4</span>
+  <div class="cols">
+    <div class="box"><h4>Critic (비평가)</h4><p>가치함수 \(V\) (가중치)를 <b>부트스트래핑</b>(TD)으로 학습. "방금 행동, 생각보다 좋았어/나빴어"를 \(\delta\)로 알려 줌.</p></div>
+    <div class="box"><h4>Actor (배우)</h4><p>정책 \(\pi_\theta\)를 critic이 제안한 방향으로 업데이트.</p></div>
+  </div>
+  <p>복습 — REINFORCE with baseline: \(\delta \leftarrow G - V(S_t)\). 여기서 \(V\)는 baseline일 뿐 <b>부트스트래핑은 안 함</b>(여전히 MC). 그래서 "actor-critic"이라 부르지 않아요.</p>
+</section>
+
+<section class="card" id="pgt" data-toc="정책 경사 정리">
+  <h2>Policy Gradient Theorem <span class="ko">\(G_t\)를 \(q_\pi\)로 바꾸기</span></h2>
+  <span class="slide-ref">p.5</span>
+  <div class="eq">\[ \begin{aligned}
+  \nabla_\theta J(\theta) &= \E_{\tau\sim\pi_\theta}\Big[\sum_{t=0}^{T-1}\gamma^t G_t\nabla_\theta\log\pi_\theta(A_t|S_t)\Big]
+  = \sum_{t}\gamma^t\E\big[\nabla_\theta\log\pi_\theta(A_t|S_t)\,\underbrace{\E[G_t\mid S_t,A_t]}_{q_{\pi_\theta}(S_t,A_t)}\big]\\
+  &= \sum_t\gamma^t\sum_s P(S_t=s)\sum_a\pi_\theta(a|s)\,q_{\pi_\theta}(s,a)\nabla_\theta\log\pi_\theta(a|s)
+  = \sum_s\eta(s)\sum_a\pi_\theta(a|s)\,q_{\pi_\theta}(s,a)\nabla_\theta\log\pi_\theta(a|s)\\
+  &= Z\,\E_{S\sim d_\pi,\,A\sim\pi_\theta(\cdot|S)}\big[q_{\pi_\theta}(S,A)\nabla_\theta\log\pi_\theta(A|S)\big]
+  \end{aligned} \]</div>
+  <p>\(\eta(s) = \sum_t\gamma^tP(S_t = s)\) (할인된 방문 횟수), \(Z = \sum_{s'}\eta(s')\), \(d_\pi(s) = \eta(s)/Z\).</p>
+  <div class="label thm"><span class="tag">Theorem</span> 미분 가능한 모든 정책 \(\pi_\theta\)에 대해 \[ \nabla_\theta J(\theta) \propto \E_\pi\big[q_\pi(s,a)\,\nabla_\theta\log\pi_\theta(a|s)\big] \]</div>
+  <div class="note"><span class="hand">왜 중요?</span>\(G_t\)(한 번의 샘플, 분산 큼) 대신 그 기댓값 \(q_\pi\)를 써도 된다는 뜻 → \(q_\pi\)를 critic으로 추정하면 끝날 때까지 기다릴 필요가 없어요.</div>
+</section>
+
+<section class="card" id="variants" data-toc="정책 경사 변형들">
+  <h2>Variants of Policy Gradient <span class="ko">무엇을 곱하느냐만 다름</span></h2>
+  <span class="slide-ref">p.6</span>
+  <div class="tbl-wrap"><table class="t">
+    <thead><tr><th>\(\nabla_\theta\log\pi_\theta(a|s)\) 에 곱하는 것</th><th>이름</th></tr></thead>
+    <tbody>
+      <tr><td>\(G_t\) (실제 리턴, ×\(\gamma^t\))</td><td>REINFORCE</td></tr>
+      <tr><td>\(q_{\pi_\theta}(s,a)\)</td><td>Q actor-critic</td></tr>
+      <tr><td>\(q_{\pi_\theta}(s,a) - v_{\pi_\theta}(s)\) = advantage \(A(s,a)\)</td><td>Advantage actor-critic</td></tr>
+      <tr><td>\(\delta_t = R_{t+1} + \gamma v_{\pi_\theta}(S_{t+1}) - v_{\pi_\theta}(S_t)\)</td><td>TD actor-critic</td></tr>
+      <tr><td>\(G_t^\lambda - v_{\pi_\theta}(s)\)</td><td>TD(λ) actor-critic</td></tr>
+    </tbody>
+  </table></div>
+  <p>Critic은 정책 평가(04~06장)로 \(q_{\pi_\theta}\) 또는 \(v_{\pi_\theta}\)를 추정해요. TD 오차는 advantage의 샘플이에요: \(\E[\delta_t \mid S_t, A_t] = q_\pi(S_t,A_t) - v_\pi(S_t)\).</p>
+</section>
+
+<section class="card" id="one-step" data-toc="One-step Actor-Critic">
+  <h2>One-step Actor-Critic <span class="ko">매 스텝 업데이트</span></h2>
+  <span class="slide-ref">p.7</span>
+<pre class="code"><span class="k">for</span> each episode:
+  I ← 1
+  <span class="k">for</span> each time step:
+    A ~ π(·|S, θ);  take A, observe S′, R
+    δ ← R + γV(S′) − V(S)                 <span class="c"># Critic: TD 오차 (종료면 V(S′)=0)</span>
+    θ ← θ + α I δ ∇_θ log π_θ(A|S)        <span class="c"># Actor</span>
+    V(S) ← V(S) + β δ                    <span class="c"># Critic 업데이트</span>
+    I ← γ I;  S ← S′</pre>
+  <ul><li>\(I = \gamma^t\): REINFORCE의 \(\gamma^t\)와 같은 역할.</li><li>REINFORCE with baseline의 \(G - V(S)\)를 \(R + \gamma V(S') - V(S)\)로 바꾼 것 = 부트스트래핑 → 분산 ↓, 편향 생김, 온라인 가능.</li></ul>
+  <h4>손계산: 08장 3×3 예제를 actor-critic으로 (α=0.1, β=0.5, γ=1, V=0에서 시작)</h4>
+  <div class="tbl-wrap"><table class="t">
+    <thead><tr><th>에피소드 1 스텝</th><th>δ = R + V(S′) − V(S)</th><th>업데이트</th></tr></thead>
+    <tbody>
+      <tr><td>1 →R 2 (R=−1)</td><td>−1 + 0 − 0 = −1</td><td>θ_R|1 = 0.1(−1)(0.75) = −0.075, 나머지 +0.025; V(1) = −0.5</td></tr>
+      <tr><td>2 →D 5</td><td>−1</td><td>θ_D|2 = −0.075; V(2) = −0.5</td></tr>
+      <tr><td>5 →L 4, 4 →D 7, 7 →R 8</td><td>−1 씩</td><td>각 상태 θ −0.075 / +0.025, V = −0.5</td></tr>
+      <tr><td>8 →R 9 (목표, R=0)</td><td>0 + 0 − 0 = 0</td><td>변화 없음</td></tr>
+    </tbody>
+  </table></div>
+  <p>에피소드 1이 끝나면 V(1)=V(2)=V(5)=V(4)=V(7) = −0.5, V(8) = 0 (마지막 스텝 δ=0).</p>
+  <p>에피소드 2 (1→R 2→D 5→D 8→R 9): 1, 2에서는 \(\delta = -1 + (-0.5) - (-0.5) = -1\). 상태 5에서는 \(\delta = -1 + V(8) - V(5) = -1 + 0 + 0.5 = -0.5\) — 목표 쪽 D는 덜 벌받아요. 이웃 상태의 V 추정치만 보고 <b>그 자리에서</b> 고치는 게 핵심. 아래 위젯에서 방법을 바꿔 가며 REINFORCE·baseline과 비교해 보세요.</p>
+  <div data-widget="pggrid" data-mode="ac"></div>
+</section>
+
+<h2 class="part-title"><small>part 2</small>continuing tasks</h2>
+
+<section class="card" id="discounted" data-toc="Continuing: 할인 목적함수">
+  <h2>Policy Objective in Continuing Tasks <span class="ko">끝이 없다면?</span></h2>
+  <span class="slide-ref">p.8 – 10</span>
+  <p>할인된 기대 리턴을 쓸 수도 있어요: \(J(\theta) = \E[\sum_{t=0}^\infty\gamma^tR_{t+1}]\).</p>
+  <div class="eq">\[ \nabla_\theta J(\theta) = \sum_{t=0}^{\infty}\gamma^t\E\big[q_{\pi_\theta}(S_t,A_t)\nabla_\theta\log\pi_\theta(A_t|S_t)\big] = \frac{1}{1-\gamma}\sum_s d_\gamma^\pi(s)\sum_a\pi_\theta(a|s)\,q_\pi(s,a)\nabla_\theta\log\pi_\theta(a|s) \]</div>
+  <p>\(d_\gamma^{\pi}(s) = (1-\gamma)\sum_{t=0}^\infty\gamma^tP(S_t = s)\): <b>할인된 상태 분포</b>.</p>
+  <div class="note"><span class="hand">한계</span>할인된 정책 경사는 진짜 목표(장기 평균 보상) 기울기의 <b>γ-편향 근사</b>예요. 그래서 continuing task에서는 average reward를 목적함수로 쓰기도 해요.</div>
+</section>
+
+<section class="card" id="avg-reward" data-toc="Average reward · differential return">
+  <h2>Average Reward <span class="ko">\(r(\pi)\)와 differential return</span></h2>
+  <span class="slide-ref">p.11 – 12</span>
+  <div class="eq">\[ r(\pi) \doteq \lim_{h\to\infty}\frac1h\sum_{t=1}^{h}\E[R_t \mid S_0, A_{0:t-1}\sim\pi] = \lim_{t\to\infty}\E[R_t\mid\cdot] = \sum_s d_\pi(s)\sum_a\pi(a|s)\sum_{s'}p(s'|s,a)\,r(s,a,s') \]</div>
+  <p>\(d_\pi\): <b>정상(steady-state) 분포</b> — 모든 \(\pi\)에 대해 존재하고 \(S_0\)과 무관하다고 가정(ergodicity). \(\sum_s d_\pi(s)\sum_a\pi(a|s)p(s'|s,a) = d_\pi(s')\).</p>
+  <div class="eq">\[ G_t \doteq (R_{t+1} - r(\pi)) + (R_{t+2} - r(\pi)) + (R_{t+3} - r(\pi)) + \cdots \quad \text{(differential return)} \]</div>
+  <p>리턴을 "평균 보상과의 차이"로 정의해요. 벨만 식도 \(\gamma\) 없이 \(r - r(\pi)\)로 바뀌어요:</p>
+  <div class="eq">\[ v_\pi(s) = \sum_a\pi(a|s)\sum_{s'}p(s'|s,a)\big[r(s,a,s') - r(\pi) + v_\pi(s')\big] \]
+  \[ q_\pi(s,a) = \sum_{s'}p(s'|s,a)\Big[r(s,a,s') - r(\pi) + \sum_{a'}\pi(a'|s')q_\pi(s',a')\Big] \]
+  \[ v_*(s) = \max_a\sum_{s'}p(s'|s,a)\big[r - \max_\pi r(\pi) + v_*(s')\big],\quad q_*(s,a) = \sum_{s'}p(s'|s,a)\big[r - \max_\pi r(\pi) + \max_{a'}q_*(s',a')\big] \]</div>
+</section>
+
+<section class="card" id="pgt-cont" data-toc="정책 경사 정리 (continuing)">
+  <h2>Policy Gradient Theorem (Continuing) <span class="ko">\(J = r(\pi)\)</span></h2>
+  <span class="slide-ref">p.13 – 15</span>
+  <div class="label thm"><span class="tag">Theorem</span> 목적함수 \(J = r(\pi)\)에 대해 \[ \nabla_\theta J(\theta) = \sum_s d_\pi(s)\sum_a\nabla_\theta\pi_\theta(a|s)\,q_\pi(s,a) = \E_\pi\big[\nabla_\theta\log\pi_\theta(a|s)\,q_\pi(s,a)\big] \] (비례가 아니라 <b>등호</b>!)</div>
+  <div class="label proof"><span class="tag">증명 흐름</span>
+    <p>① \(\nabla v_\pi(s) = \sum_a[\nabla\pi(a|s)q_\pi(s,a) + \pi(a|s)\nabla q_\pi(s,a)]\), 그리고 \(\nabla q_\pi(s,a) = -\nabla r(\pi) + \sum_{s'}p(s'|s,a)\nabla v_\pi(s')\).</p>
+    <p>② 정리하면 \(\nabla r(\pi) = \sum_a[\nabla\pi(a|s)q_\pi(s,a) + \pi(a|s)\sum_{s'}p(s'|s,a)\nabla v_\pi(s')] - \nabla v_\pi(s)\) — 좌변이 \(s\)와 무관.</p>
+    <p>③ 양변에 \(d_\pi(s)\)를 곱해 합하면, 정상분포 성질 \(\sum_s d_\pi(s)\sum_a\pi(a|s)p(s'|s,a) = d_\pi(s')\) 때문에 \(\sum_{s'}d_\pi(s')\nabla v_\pi(s') - \sum_s d_\pi(s)\nabla v_\pi(s) = 0\) 으로 소거.</p>
+    <p>④ 남은 것: \(\nabla J = \sum_s d_\pi(s)\sum_a\nabla\pi(a|s)q_\pi(s,a) = \E_\pi[\nabla\log\pi(a|s)\,q_\pi(s,a)]\). ∎</p>
+  </div>
+</section>
+
+<section class="card" id="ac-cont" data-toc="One-step AC (continuing)">
+  <h2>Actor-Critic for Continuing Tasks <span class="ko">평균 보상 \(\bar R\)도 같이 학습</span></h2>
+  <span class="slide-ref">p.16 – 17</span>
+  <p>변형들은 같고, TD 오차만 \(\delta_t = R_{t+1} - r(\pi) + v_{\pi_\theta}(S_{t+1}) - v_{\pi_\theta}(S_t)\) (γ 없음).</p>
+<pre class="code"><span class="k">for</span> each time step:                       <span class="c"># 에피소드 구분 없음</span>
+  A ~ π(·|S, θ);  take A, observe S′, R
+  δ ← R − R̄ + V(S′) − V(S)               <span class="c"># Critic</span>
+  R̄ ← R̄ + α_R δ                          <span class="c"># 평균 보상 추정</span>
+  θ ← θ + α_θ δ ∇_θ log π_θ(A|S)         <span class="c"># Actor</span>
+  V(S) ← V(S) + α_V δ
+  S ← S′</pre>
+  <p class="hint">슬라이드 17쪽의 \(\delta \leftarrow R - R + \dots\)는 \(R - \bar R\)(평균 보상 추정치)를 뜻해요. 에피소딕 버전과 달리 \(I\)(= γᵗ)가 없어요.</p>
+</section>
+
+<section class="card tint" id="quiz09" data-toc="셀프 체크 퀴즈">
+  <h2>Self-check <span class="ko">스스로 확인하기</span></h2>
+  <details class="quiz"><summary>REINFORCE with baseline 이 actor-critic 이 아닌 이유는?</summary>
+    <div class="ans">\(V\)를 baseline으로만 쓰고 타깃은 실제 리턴 \(G\)(MC). Critic은 부트스트래핑(TD)으로 배울 때를 말해요.</div></details>
+  <details class="quiz"><summary>정책 경사 정리를 식으로?</summary>
+    <div class="ans">\(\nabla_\theta J(\theta) \propto \E_\pi[q_\pi(s,a)\nabla_\theta\log\pi_\theta(a|s)]\). (average reward 목적함수에서는 등호)</div></details>
+  <details class="quiz"><summary>TD actor-critic 이 곱하는 신호는? advantage 와 어떤 관계?</summary>
+    <div class="ans">\(\delta = R + \gamma V(S') - V(S)\). \(\E[\delta|S,A] = q_\pi(S,A) - v_\pi(S)\) 이므로 advantage의 (편향 있는) 샘플.</div></details>
+  <details class="quiz"><summary>One-step AC 에서 I 의 역할은?</summary>
+    <div class="ans">\(I = \gamma^t\). 정책 경사의 \(\gamma^t\) 가중치를 매 스텝 곱해 가며 구현. 처음 1, 매 스텝 \(I \leftarrow \gamma I\).</div></details>
+  <details class="quiz"><summary>Differential return 정의와 continuing AC 의 δ 는?</summary>
+    <div class="ans">\(G_t = \sum_k (R_{t+k} - r(\pi))\). \(\delta = R - \bar R + V(S') - V(S)\), 그리고 \(\bar R \leftarrow \bar R + \alpha_R\delta\).</div></details>
+  <details class="quiz"><summary>할인 목적함수의 정책 경사는 average reward 목표에 대해 어떤 근사인가?</summary>
+    <div class="ans">γ-편향 근사 (discounted state distribution \(d_\gamma^\pi\) 사용).</div></details>
+<div class="quiz-cta"><div class="qc-text"><span class="hand">다 풀어 봤으면?</span><b>09장 퀴즈로 진짜 실력 확인하기</b><span>δ 한 스텝 계산, 변형 구분, average reward 개념까지. 바로 채점하고 틀린 건 오답노트에 모아 줘요.</span></div><div class="qc-btns"><a class="pill" href="quiz.html?ch=09">09장 퀴즈 풀기 →</a><a class="pill small" href="quiz.html?ch=all">전체 퀴즈</a></div></div>
+</section>
+
+<nav class="ch-nav"></nav>
+    </main>
+  </div>
+</div>
+</body>
+</html>

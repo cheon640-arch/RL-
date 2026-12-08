@@ -38,7 +38,7 @@
     <div>
       <span class="kicker">강화학습개론 · 2026 fall</span>
       <h1 class="display">meet your<br>rl notebook</h1>
-      <p class="lede" style="font-size:20px;max-width:560px">강의자료 5개(MDP → 벨만 → DP → MC → TD)의 내용을 <span class="mk">빠짐없이</span> 정리한 나만의 공부 노트. 슬라이드 번호, 유도 과정, 예제 계산, 직접 만져보는 위젯, 셀프 퀴즈까지 다 들어 있어요.</p>
+      <p class="lede" style="font-size:20px;max-width:560px">강의자료 11개(MDP → 벨만 → DP → MC → TD → 옵티마이저 → 정책 경사 → 액터-크리틱 → 함수 근사 → DNN → DQN)의 내용을 <span class="mk">빠짐없이</span> 정리한 나만의 공부 노트. 슬라이드 번호, 유도 과정, 예제 계산, 직접 만져보는 위젯, 셀프 퀴즈까지 다 들어 있어요.</p>
       <div style="display:flex;gap:12px;flex-wrap:wrap">
         <a class="pill" href="ch02-mdp.html">처음부터 시작하기 →</a>
         <a class="pill" href="summary.html">★ 한눈에 요약</a>
@@ -79,6 +79,12 @@
     <span class="node">04 DP: 모델 알 때 정확히</span><span class="arr">→</span>
     <span class="node hot">05 MC: 모델 없이, 에피소드로</span><span class="arr">→</span>
     <span class="node hot">06 TD: 모델 없이, 한 스텝씩</span>
+    <span class="arr">→</span><span class="node">07 Optimizer: 경사로 걷는 법</span><span class="arr">→</span>
+    <span class="node hot">08 Policy Gradient: 정책을 직접</span><span class="arr">→</span>
+    <span class="node hot">09 Actor-Critic: 정책 + 가치</span><span class="arr">→</span>
+    <span class="node">10 Function Approx.: 표 대신 함수</span><span class="arr">→</span>
+    <span class="node">11 DNN: 신경망</span><span class="arr">→</span>
+    <span class="node hot">12 DQN: 신경망 + Q-learning</span>
   </div>
 
   <div class="ch-grid">
@@ -122,6 +128,54 @@
       <ul><li>MC vs TD · 편향/분산 · AB 예제</li><li>SARSA · Q-learning · on/off-policy · Cliff</li><li>n-step · TD(λ) · eligibility trace</li></ul>
       <div class="mini-bar"><i></i></div>
     </a>
+    <a class="ch-card" href="ch07-optimizer.html" data-ch="07">
+      <span class="nl">17 slides</span>
+      <div class="no">07</div>
+      <h3>optimizer</h3>
+      <div class="ko">최적화 알고리즘</div>
+      <ul><li>정책 목적함수 J · 하강 방향 반복</li><li>GD · Momentum · AdaGrad 표 손계산</li><li>RMSProp · Adam (편향 보정)</li></ul>
+      <div class="mini-bar"><i></i></div>
+    </a>
+    <a class="ch-card" href="ch08-pg.html" data-ch="08">
+      <span class="nl">31 slides</span>
+      <div class="no">08</div>
+      <h3>policy gradient</h3>
+      <div class="ko">정책 경사</div>
+      <ul><li>세 문제: 매개변수화 · SGD · 로그 미분 트릭</li><li>score function · REINFORCE · FrozenLake</li><li>baseline · 3×3 최단 경로 비교</li></ul>
+      <div class="mini-bar"><i></i></div>
+    </a>
+    <a class="ch-card" href="ch09-ac.html" data-ch="09">
+      <span class="nl">17 slides</span>
+      <div class="no">09</div>
+      <h3>actor-critic</h3>
+      <div class="ko">배우-비평가</div>
+      <ul><li>정책 경사 정리 · 변형들(Q/A/TD AC)</li><li>One-step Actor-Critic</li><li>average reward · continuing task</li></ul>
+      <div class="mini-bar"><i></i></div>
+    </a>
+    <a class="ch-card" href="ch10-fa.html" data-ch="10">
+      <span class="nl">45 slides</span>
+      <div class="no">10</div>
+      <h3>value function approximation</h3>
+      <div class="ko">가치함수 근사</div>
+      <ul><li>선형 VFA · MC/TD 타깃 · semi-gradient</li><li>수렴 표 · deadly triad · 발산 예제</li><li>LSTD · experience replay</li></ul>
+      <div class="mini-bar"><i></i></div>
+    </a>
+    <a class="ch-card" href="ch11-dnn.html" data-ch="11">
+      <span class="nl">22 slides</span>
+      <div class="no">11</div>
+      <h3>deep neural network</h3>
+      <div class="ko">심층 신경망 (보강)</div>
+      <ul><li>퍼셉트론 · XOR · MLP</li><li>순전파 · 역전파 손계산</li><li>CNN: 합성곱 · 패딩 · 스트라이드 · 풀링</li></ul>
+      <div class="mini-bar"><i></i></div>
+    </a>
+    <a class="ch-card" href="ch12-dqn.html" data-ch="12">
+      <span class="nl">24 slides</span>
+      <div class="no">12</div>
+      <h3>deep q-network</h3>
+      <div class="ko">DQN (보강)</div>
+      <ul><li>Neural Q-learning · CartPole 코드</li><li>replay buffer · target network</li><li>Double DQN · PER · Dueling</li></ul>
+      <div class="mini-bar"><i></i></div>
+    </a>
   </div>
 
   <h2 class="part-title" id="review"><small>시험 전에 이것만 보기</small>one-page cheat sheet</h2>
@@ -152,6 +206,15 @@
         <tr><td>n-step return</td><td>\(G_t^{(n)} = R_{t+1} + \cdots + \gamma^{n-1}R_{t+n} + \gamma^n V(S_{t+n})\)</td><td>06</td></tr>
         <tr><td>λ-return</td><td>\(G_t^\lambda = (1-\lambda)\sum_{n\ge1}\lambda^{n-1}G_t^{(n)}\); TD(0)=TD, TD(1)=MC</td><td>06</td></tr>
         <tr><td>Eligibility trace</td><td>\(E_t(s) = \gamma\lambda E_{t-1}(s) + \mathbf{1}(S_t=s)\), \(V(s) \leftarrow V(s) + \alpha\delta_t E_t(s)\)</td><td>06</td></tr>
+        <tr><td>Momentum</td><td>\(\mathbf v_{k+1} = \beta\mathbf v_k - \alpha\mathbf g_k\), \(\mathbf x_{k+1} = \mathbf x_k + \mathbf v_{k+1}\)</td><td>07</td></tr>
+        <tr><td>RMSProp / Adam</td><td>\(\hat s \leftarrow \beta\hat s + (1-\beta)g^2\), \(x \leftarrow x - \alpha g/\sqrt{\hat s}\); Adam: \(\hat v = v/(1-\beta_v^k)\), \(\hat s = s/(1-\beta_s^k)\)</td><td>07</td></tr>
+        <tr><td>Policy gradient</td><td>\(\nabla_\theta J = \E[\sum_t \gamma^t G_t\nabla_\theta\log\pi_\theta(A_t|S_t)]\), softmax score: \(1-\pi_a\) / \(-\pi_b\)</td><td>08</td></tr>
+        <tr><td>REINFORCE + baseline</td><td>\(\delta = G - V(S_t)\), \(V \leftarrow V + \beta\delta\), \(\theta \leftarrow \theta + \alpha\gamma^t\delta\nabla\log\pi\)</td><td>08</td></tr>
+        <tr><td>PG theorem / AC</td><td>\(\nabla J \propto \E_\pi[q_\pi\nabla\log\pi]\); AC: \(\delta = R + \gamma V(S') - V(S)\), \(\theta \leftarrow \theta + \alpha I\delta\nabla\log\pi\)</td><td>09</td></tr>
+        <tr><td>Linear VFA</td><td>\(\Delta w = \alpha(\text{target} - w^T\mathbf x)\mathbf x\); TD: target \(= R + \gamma w^T\mathbf x'\) (semi-gradient)</td><td>10</td></tr>
+        <tr><td>LSTD</td><td>\(w = (\sum\mathbf x_i(\mathbf x_i - \gamma\mathbf x_{i+1})^T)^{-1}\sum R_{i+1}\mathbf x_i\)</td><td>10</td></tr>
+        <tr><td>Backprop</td><td>\(\partial L/\partial W_5 = (\hat y_1 - y_1)\hat y_1(1-\hat y_1)h_1\); 출력 크기 \(\lfloor(n+2p-k)/s\rfloor + 1\)</td><td>11</td></tr>
+        <tr><td>DQN / Double DQN</td><td>\(R + \gamma\max_a q_{w'}(S',a)\) / \(R + \gamma q_{w'}(S', \arg\max_a q_w(S',a))\)</td><td>12</td></tr>
       </tbody>
     </table></div>
   </section>
@@ -194,7 +257,7 @@
     }
 
     // 🔁 복습 필요로 표시한 섹션 모아 보기
-    const PAGES = { '02': ['02. MDP', 'ch02-mdp.html'], '03': ['03. Bellman', 'ch03-bellman.html'], '04': ['04. DP', 'ch04-dp.html'], '05': ['05. Monte Carlo', 'ch05-mc.html'], '06': ['06. TD', 'ch06-td.html'], sum: ['한눈에 요약', 'summary.html'], cmp: ['한눈에 비교', 'compare.html'] };
+    const PAGES = { '02': ['02. MDP', 'ch02-mdp.html'], '03': ['03. Bellman', 'ch03-bellman.html'], '04': ['04. DP', 'ch04-dp.html'], '05': ['05. Monte Carlo', 'ch05-mc.html'], '06': ['06. TD', 'ch06-td.html'], '07': ['07. Optimizer', 'ch07-optimizer.html'], '08': ['08. Policy Gradient', 'ch08-pg.html'], '09': ['09. Actor-Critic', 'ch09-ac.html'], '10': ['10. Function Approx.', 'ch10-fa.html'], '11': ['11. DNN', 'ch11-dnn.html'], '12': ['12. DQN', 'ch12-dqn.html'], sum: ['한눈에 요약', 'summary.html'], cmp: ['한눈에 비교', 'compare.html'] };
     const groups = Object.keys(PAGES).map(k => {
       const r = (window.RL_STORE && RL_STORE.get('review-' + k)) || {};
       return [k, Object.entries(r).sort((a, b) => a[1].at - b[1].at)];

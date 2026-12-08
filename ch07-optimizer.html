@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>07. Optimizer — rl notebook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,400..700,0..100,0..1&family=Gaegu:wght@400;700&family=Geist:wght@400;500&family=Gowun+Dodum&family=JetBrains+Mono&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script defer src="assets/app.js"></script>
+<script defer src="assets/widgets.js"></script>
+<script defer src="assets/widgets2.js?v=4"></script>
+<script defer src="assets/anim.js"></script>
+<script defer src="assets/notes.js"></script>
+</head>
+<body data-ch="07">
+
+<div class="wrap">
+  <div class="hero">
+    <span class="kicker">lecture 07 · 산을 내려가는 여러 가지 방법</span>
+    <h1 class="display">optimizer</h1>
+    <p class="lede">정책을 직접 학습하려면(08장) 목적함수 \(J\)를 <span class="mk">경사(gradient)</span>로 올라가야 해요. 그 전에 "경사로 한 걸음씩 움직이는 법" — Gradient Descent, Momentum, AdaGrad, RMSProp, Adam — 을 같은 예제 하나로 비교해요.</p>
+    <div class="meta">원본: 07.Optimizer.pdf (17 slides) · Hyelim Shin, PNU IE</div>
+    <div data-sticker="bolt" data-rot="-9" style="right:8%;top:70px;width:56px;height:74px"></div>
+    <div data-sticker="heart" data-rot="12" style="right:19%;top:200px;width:64px;height:58px"></div>
+  </div>
+
+  <div class="page-grid">
+    <aside class="toc"></aside>
+    <main class="lesson">
+
+<h2 class="part-title"><small>part 1</small>why optimizers?</h2>
+
+<section class="card tint" id="agents" data-toc="RL 에이전트의 종류">
+  <h2>Types of RL Agents <span class="ko">무엇을 직접 배우나</span></h2>
+  <span class="slide-ref">p.3 – 4</span>
+  <div class="tbl-wrap"><table class="t">
+    <thead><tr><th></th><th>가치함수</th><th>정책</th><th>배운 장</th></tr></thead>
+    <tbody>
+      <tr><td><b>Value-based</b></td><td>명시적 (Explicit)</td><td>없음 (가치에서 암묵적으로, 예: greedy)</td><td>04~06 (DP, MC, SARSA, Q-learning)</td></tr>
+      <tr><td><b>Policy-based</b></td><td>없음</td><td>명시적 \(\pi_\theta\)</td><td>08 (REINFORCE)</td></tr>
+      <tr><td><b>Actor-critic</b></td><td>명시적 (critic)</td><td>명시적 (actor)</td><td>09</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="card" id="objective" data-toc="정책 목적함수 J">
+  <h2>Policy Objective Function <span class="ko">무엇을 최대화하나</span></h2>
+  <span class="slide-ref">p.5</span>
+  <p>목표: 기대 리턴을 최대로 만드는 정책 \(\pi\) 찾기.</p>
+  <div class="eq">\[ \tau = (S_0, A_0, R_1, S_1, A_1, R_2, \dots, R_T), \qquad G(\tau) = R_1 + \gamma R_2 + \gamma^2 R_3 + \cdots + \gamma^{T-1}R_T \]
+  \[ J(\pi) = \E_{\tau\sim\pi}\big[G(\tau)\big] \]</div>
+  <div class="note"><span class="hand">왜 옵티마이저부터?</span>08장에서 정책을 숫자 \(\theta\)로 표현하면 \(J(\theta)\)를 <b>경사 상승</b>으로 키워요. 최적화 책은 보통 "최소화"로 쓰니까 이 장은 \(\min f(\mathbf{x})\)로 설명하고, 최대화는 \(-J\)를 최소화한다고 생각하면 돼요.</div>
+</section>
+
+<h2 class="part-title"><small>part 2</small>descent direction methods</h2>
+
+<section class="card" id="descent" data-toc="Descent direction 반복">
+  <h2>Descent Direction Iteration <span class="ko">내려가는 방향을 정하고 걷기</span></h2>
+  <span class="slide-ref">p.7</span>
+  <ol>
+    <li>\(\mathbf{x}_k\)에서 종료 조건 확인 (안 맞으면 계속)</li>
+    <li>국소 정보(예: 기울기)로 <b>하강 방향</b> \(\mathbf{d}_k\) 결정</li>
+    <li><b>스텝 크기</b> \(\alpha_k\) 결정</li>
+    <li>다음 점 \(\mathbf{x}_{k+1} \leftarrow \mathbf{x}_k + \alpha_k \mathbf{d}_k\)</li>
+  </ol>
+  <div class="label"><span class="tag">핵심</span> 옵티마이저들은 <b>방향 \(\mathbf{d}_k\)</b>와 <b>스텝 크기 \(\alpha_k\)</b>를 고르는 방식만 달라요.</div>
+</section>
+
+<section class="card" id="gd" data-toc="Gradient Descent">
+  <h2>Gradient Descent <span class="ko">가장 가파른 내리막</span></h2>
+  <span class="slide-ref">p.8</span>
+  <p>1차 테일러 근사: \(f(\mathbf{x}_k + \alpha\mathbf{d}) \approx f(\mathbf{x}_k) + \alpha\,\mathbf{d}^T\mathbf{g}_k\), \(\mathbf{g}_k = \nabla f(\mathbf{x}_k)\).</p>
+  <p>\(\mathbf{d}^T\mathbf{g}_k = \|\mathbf{d}\|\|\mathbf{g}_k\|\cos\theta\) 는 \(\theta = 180°\)일 때 가장 작아요 → 기울기의 <b>반대 방향</b>이 가장 빨리 내려가는 방향.</p>
+  <div class="eq">\[ \mathbf{d}_k = -\frac{\mathbf{g}_k}{\|\mathbf{g}_k\|}, \qquad \text{실제 업데이트: } \mathbf{x}_{k+1} \leftarrow \mathbf{x}_k - \alpha_k \nabla f(\mathbf{x}_k) \]</div>
+  <p>함수가 매끄럽고, \(\alpha\)가 충분히 작고, 이미 기울기 0인 점이 아니면 반드시 개선돼요.</p>
+</section>
+
+<section class="card" id="gd-ex" data-toc="예: GD 표 채우기">
+  <h2>Example <span class="ko">\(f(x_1,x_2) = \tfrac12(x_1^2 + 15x_2^2)\)</span></h2>
+  <span class="slide-ref">p.9</span>
+  <p>\(\nabla f = (x_1,\ 15x_2)\), \(\mathbf{x}_0 = (1,1)\), \(\alpha = 0.1\). 한 방향(\(x_2\))만 15배 가파른 "길쭉한 그릇"이에요. 이 장의 모든 옵티마이저를 이 함수로 비교해요.</p>
+  <div class="tbl-wrap"><table class="t">
+    <thead><tr><th>k</th><th>x</th><th>g</th><th class="num">f</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>(1, 1)</td><td>(1, 15)</td><td class="num">8</td></tr>
+      <tr><td>1</td><td>(0.9, −0.5)</td><td>(0.9, −7.5)</td><td class="num">2.28</td></tr>
+      <tr><td>2</td><td>(0.81, 0.25)</td><td>(0.81, 3.75)</td><td class="num">0.7968</td></tr>
+      <tr><td>3</td><td>(0.729, −0.125)</td><td>−</td><td class="num">0.3829</td></tr>
+    </tbody>
+  </table></div>
+  <div class="note"><span class="hand">손계산 요령</span>\(x_2 \leftarrow x_2 - 0.1\times 15x_2 = -0.5x_2\) → 부호가 바뀌며 반씩 줄어요(지그재그). \(x_1 \leftarrow 0.9x_1\) → 천천히 줄어요. 한 \(\alpha\)로 두 방향을 다 만족시키기 어렵다는 게 다음 방법들의 출발점.</div>
+</section>
+
+<section class="card" id="momentum" data-toc="Momentum">
+  <h2>Momentum <span class="ko">무거운 공의 관성</span></h2>
+  <span class="slide-ref">p.10 – 11</span>
+  <p>GD는 거의 평평한 곳을 지나갈 때 오래 걸려요. 굴러가는 무거운 공처럼 <b>속도 \(\mathbf{v}\)</b>를 기억하게 해요.</p>
+  <div class="eq">\[ \mathbf{v}_{k+1} = \beta\mathbf{v}_k - \alpha\mathbf{g}_k, \qquad \mathbf{x}_{k+1} = \mathbf{x}_k + \mathbf{v}_{k+1} \]</div>
+  <p>예제: \(\alpha = 0.1,\ \beta = 0.9\), \(\mathbf{v}_0 = (0,0)\).</p>
+  <div class="tbl-wrap"><table class="t">
+    <thead><tr><th>k</th><th>x</th><th>v</th><th>g</th><th class="num">f</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>(1, 1)</td><td>(0, 0)</td><td>(1, 15)</td><td class="num">8</td></tr>
+      <tr><td>1</td><td>(0.9, −0.5)</td><td>(−0.1, −1.5)</td><td>(0.9, −7.5)</td><td class="num">2.28</td></tr>
+      <tr><td>2</td><td>(0.72, −1.1)</td><td>(−0.18, −0.6)</td><td>(0.72, −16.5)</td><td class="num">9.3342</td></tr>
+      <tr><td>3</td><td>(0.486, 0.01)</td><td>(−0.234, 1.11)</td><td>−</td><td class="num">0.1188</td></tr>
+    </tbody>
+  </table></div>
+  <p class="hint">k=2 의 v: \(0.9\times(-0.1,-1.5) - 0.1\times(0.9,-7.5) = (-0.18,\ -0.6)\). (슬라이드 표에는 \(x_2\) 성분이 +0.6 으로 보이지만, \(x_2 = -0.5 + v_2 = -1.1\) 이 되려면 −0.6 이 맞아요.)</p>
+  <div class="note"><span class="hand">관찰</span>k=2 에서 \(f\)가 오히려 9.33으로 커졌다가(관성으로 오버슈트) k=3 에서 0.12 로 GD(0.38)보다 더 내려갔어요. \(x_1\) 방향은 속도가 쌓여서 GD보다 빨리 줄어요(0.486 vs 0.729).</div>
+</section>
+
+<section class="card" id="adagrad" data-toc="AdaGrad">
+  <h2>AdaGrad <span class="ko">좌표마다 따로 스텝 크기</span></h2>
+  <span class="slide-ref">p.12 – 13</span>
+  <p>GD와 Momentum은 모든 성분에 같은 스텝 계수를 써요. AdaGrad는 <b>성분 \(i\)마다</b> 지금까지 기울기 제곱의 합으로 나눠요.</p>
+  <div class="eq">\[ x_i^{(k+1)} = x_i^{(k)} - \frac{\alpha}{\epsilon + \sqrt{s_i^{(k)}}}\, g_i^{(k)}, \qquad s_i^{(k)} = \sum_{j=1}^{k} \big(g_i^{(j)}\big)^2 \]</div>
+  <ul><li>기울기가 늘 크던 성분 → 천천히, 작거나 드물게 크던 성분 → 크게 움직여요.</li><li>기본 \(\alpha\)에 덜 민감해요 (보통 0.01).</li><li>단점: \(s\)가 계속 커져서 스텝이 <b>단조 감소</b> → 너무 일찍 멈출 수 있어요.</li></ul>
+  <p>예제: \(\alpha = 0.1,\ \epsilon = 0\).</p>
+  <div class="tbl-wrap"><table class="t">
+    <thead><tr><th>k</th><th>x</th><th>g</th><th>s</th><th>\(\tfrac{\alpha}{\sqrt{s}}\odot \mathbf{g}\)</th><th class="num">f</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>(1, 1)</td><td>(1, 15)</td><td>(1, 225)</td><td>(0.1, 0.1)</td><td class="num">8</td></tr>
+      <tr><td>1</td><td>(0.9, 0.9)</td><td>(0.9, 13.5)</td><td>(1.81, 407.25)</td><td>(0.0669, 0.0669)</td><td class="num">6.48</td></tr>
+      <tr><td>2</td><td>(0.8331, 0.8331)</td><td>(0.8331, 12.4966)</td><td>(2.504, 563.414)</td><td>(0.0526, 0.0526)</td><td class="num">5.5525</td></tr>
+      <tr><td>3</td><td>(0.7805, 0.7805)</td><td>−</td><td>−</td><td>−</td><td class="num">4.8729</td></tr>
+    </tbody>
+  </table></div>
+  <div class="note"><span class="hand">왜 두 성분이 똑같이 움직이지?</span>이 함수에선 \(g_2 = 15g_1\)이라 \(g_i/\sqrt{\sum g_i^2}\)가 두 성분에서 같아요. 기울기 크기의 차이가 정규화로 사라진 것 — AdaGrad의 장점이 그대로 보여요. 대신 스텝이 0.1 → 0.067 → 0.053 으로 줄어서 느려요.</div>
+</section>
+
+<section class="card" id="rmsprop" data-toc="RMSProp">
+  <h2>RMSProp <span class="ko">제곱 기울기의 지수 이동 평균</span></h2>
+  <span class="slide-ref">p.14 – 15</span>
+  <p>AdaGrad의 "스텝이 계속 줄어드는" 문제를 막으려고, 합 대신 <b>지수적으로 잊어 가는 평균</b>을 써요 (\(\beta\) 보통 0.9).</p>
+  <div class="eq">\[ \hat{\mathbf{s}}^{(k+1)} = \beta\hat{\mathbf{s}}^{(k)} + (1-\beta)\,\mathbf{g}^{(k)}\odot\mathbf{g}^{(k)}, \qquad x_i^{(k+1)} = x_i^{(k)} - \frac{\alpha}{\epsilon + \sqrt{\hat s_i^{(k+1)}}}\, g_i^{(k)} = x_i^{(k)} - \frac{\alpha}{\epsilon + \mathrm{RMS}(g_i)}\, g_i^{(k)} \]</div>
+  <p>\(\odot\) = 원소별 곱. 예제: \(\alpha = 0.1,\ \beta = 0.9,\ \epsilon = 0,\ \hat{\mathbf s}^{(0)} = 0\).</p>
+  <div class="tbl-wrap"><table class="t">
+    <thead><tr><th>k</th><th>x</th><th>g</th><th>ŝ</th><th>\(\tfrac{\alpha}{\mathrm{RMS}(g)}\odot\mathbf g\)</th><th class="num">f</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>(1, 1)</td><td>(1, 15)</td><td>(0.1, 22.5)</td><td>(0.3162, 0.3162)</td><td class="num">8</td></tr>
+      <tr><td>1</td><td>(0.6838, 0.6838)</td><td>(0.6838, 10.2566)</td><td>(0.1368, 30.7698)</td><td>(0.1849, 0.1849)</td><td class="num">3.7404</td></tr>
+      <tr><td>2</td><td>(0.4989, 0.4989)</td><td>(0.4989, 7.4831)</td><td>(0.1480, 33.2924)</td><td>(0.1297, 0.1297)</td><td class="num">1.9910</td></tr>
+      <tr><td>3</td><td>(0.3692, 0.3692)</td><td>−</td><td>−</td><td>−</td><td class="num">1.0904</td></tr>
+    </tbody>
+  </table></div>
+  <p class="hint">k=0: \(\hat s = 0.9\times0 + 0.1\times(1, 225) = (0.1, 22.5)\), 이동량 \(0.1\times 1/\sqrt{0.1} = 0.3162\). 첫 몇 스텝은 \(\hat s\)가 작아서(0에서 출발) 오히려 크게 움직여요 — Adam이 이 "0에서 출발한 편향"을 보정해요.</p>
+</section>
+
+<section class="card" id="adam" data-toc="Adam">
+  <h2>Adam <span class="ko">Momentum + RMSProp + 편향 보정</span></h2>
+  <span class="slide-ref">p.16</span>
+  <div class="eq">\[ \begin{aligned}
+  \mathbf v^{(k+1)} &= \beta_v \mathbf v^{(k)} + (1-\beta_v)\mathbf g^{(k)} &&\text{(1차: 기울기의 지수 평균 = momentum)}\\
+  \mathbf s^{(k+1)} &= \beta_s \mathbf s^{(k)} + (1-\beta_s)\,\mathbf g^{(k)}\odot\mathbf g^{(k)} &&\text{(2차: 제곱 기울기 = RMSProp)}\\
+  \hat{\mathbf v}^{(k+1)} &= \mathbf v^{(k+1)} / (1-\beta_v^{k}), \quad \hat{\mathbf s}^{(k+1)} = \mathbf s^{(k+1)} / (1-\beta_s^{k}) &&\text{(편향 보정)}\\
+  \mathbf x^{(k+1)} &= \mathbf x^{(k)} - \alpha\,\hat{\mathbf v}^{(k+1)} / \big(\epsilon + \sqrt{\hat{\mathbf s}^{(k+1)}}\big)
+  \end{aligned} \]</div>
+  <ul><li>왜 보정? \(\mathbf v, \mathbf s\)를 0으로 시작하면 초반 평균이 0 쪽으로 치우쳐요. 첫 스텝(반복 번호 1)에서 \(\mathbf v = 0.1\mathbf g\) → \(\hat{\mathbf v} = 0.1\mathbf g / (1-0.9) = \mathbf g\) 로 원래 크기 복원.</li>
+  <li>원 논문 기본값: \(\alpha = 0.001,\ \beta_v = 0.9,\ \beta_s = 0.999,\ \epsilon = 10^{-8}\). 12장 DQN 코드도 <code>optim.Adam</code>을 써요.</li></ul>
+  <div class="note"><span class="hand">보정 지수 k</span>보정의 \(k\)는 1부터 세는 <b>반복 번호</b>예요(첫 업데이트 \(k=1\)). 0부터 세면 첫 스텝에서 \(1-\beta^0 = 0\)으로 나누게 되니 헷갈리지 마세요.</div>
+</section>
+
+<section class="card" id="compare" data-toc="한눈에 비교 + 실습">
+  <h2>Optimizers <span class="ko">한눈에 비교</span></h2>
+  <span class="slide-ref">p.17</span>
+  <div class="tbl-wrap"><table class="t">
+    <thead><tr><th>방법</th><th>기억하는 것</th><th>스텝</th><th>한 줄 특징</th></tr></thead>
+    <tbody>
+      <tr><td>GD</td><td>없음</td><td>\(-\alpha\mathbf g\)</td><td>단순, 길쭉한 그릇에서 지그재그</td></tr>
+      <tr><td>Momentum</td><td>속도 \(\mathbf v\)</td><td>\(\mathbf v \leftarrow \beta\mathbf v - \alpha\mathbf g\)</td><td>평평한 곳 가속, 오버슈트 가능</td></tr>
+      <tr><td>AdaGrad</td><td>\(\sum g^2\) (누적)</td><td>\(-\alpha g_i/\sqrt{s_i}\)</td><td>좌표별 적응, 스텝이 계속 감소</td></tr>
+      <tr><td>RMSProp</td><td>\(g^2\)의 지수 평균</td><td>\(-\alpha g_i/\mathrm{RMS}(g_i)\)</td><td>좌표별 적응, 스텝이 안 죽음</td></tr>
+      <tr><td>Adam</td><td>\(\mathbf v\)와 \(\mathbf s\) (둘 다 지수 평균)</td><td>\(-\alpha\hat v_i/\sqrt{\hat s_i}\)</td><td>Momentum + RMSProp + 편향 보정, 기본 선택</td></tr>
+    </tbody>
+  </table></div>
+  <div data-widget="optim"></div>
+</section>
+
+<section class="card tint" id="quiz07" data-toc="셀프 체크 퀴즈">
+  <h2>Self-check <span class="ko">스스로 확인하기</span></h2>
+  <details class="quiz"><summary>GD 업데이트 식과, 기울기 반대 방향이 가장 가파른 하강 방향인 이유는?</summary>
+    <div class="ans">\(\mathbf x_{k+1} = \mathbf x_k - \alpha\nabla f(\mathbf x_k)\). 1차 근사에서 감소량은 \(\alpha\,\mathbf d^T\mathbf g = \alpha\|\mathbf d\|\|\mathbf g\|\cos\theta\) 이고 \(\theta = 180°\)일 때 가장 작아요(가장 많이 감소).</div></details>
+  <details class="quiz"><summary>위 예제에서 GD로 \(\mathbf x_1\)은? (α=0.1, x₀=(1,1))</summary>
+    <div class="ans">\((1,1) - 0.1\times(1,15) = (0.9,\ -0.5)\), \(f = 0.5(0.81 + 15\times0.25) = 2.28\).</div></details>
+  <details class="quiz"><summary>Momentum 의 두 줄 업데이트 식은?</summary>
+    <div class="ans">\(\mathbf v_{k+1} = \beta\mathbf v_k - \alpha\mathbf g_k\), \(\mathbf x_{k+1} = \mathbf x_k + \mathbf v_{k+1}\).</div></details>
+  <details class="quiz"><summary>AdaGrad 의 단점과 이를 고친 방법은?</summary>
+    <div class="ans">\(s_i = \sum g_i^2\)가 계속 커져 스텝이 단조 감소 → 학습이 너무 일찍 멈출 수 있음. RMSProp은 합 대신 지수 이동 평균 \(\hat s \leftarrow \beta\hat s + (1-\beta)g^2\)을 써서 해결.</div></details>
+  <details class="quiz"><summary>Adam 에서 편향 보정이 필요한 이유는?</summary>
+    <div class="ans">\(\mathbf v, \mathbf s\)를 0으로 초기화하면 초반 지수 평균이 실제보다 0 쪽으로 치우침. \(1-\beta^k\)로 나눠서 크기를 복원(첫 스텝 \(\hat{\mathbf v} = \mathbf g\)).</div></details>
+  <details class="quiz"><summary>Adam 의 기본 하이퍼파라미터는?</summary>
+    <div class="ans">\(\alpha = 0.001,\ \beta_v = 0.9,\ \beta_s = 0.999,\ \epsilon = 10^{-8}\).</div></details>
+<div class="quiz-cta"><div class="qc-text"><span class="hand">다 풀어 봤으면?</span><b>07장 퀴즈로 진짜 실력 확인하기</b><span>처음 보는 숫자로 한 스텝 직접 계산하는 문제, 방법 고르기 문제까지. 바로 채점하고 틀린 건 오답노트에 모아 줘요.</span></div><div class="qc-btns"><a class="pill" href="quiz.html?ch=07">07장 퀴즈 풀기 →</a><a class="pill small" href="quiz.html?ch=all">전체 퀴즈</a></div></div>
+</section>
+
+<nav class="ch-nav"></nav>
+    </main>
+  </div>
+</div>
+</body>
+</html>

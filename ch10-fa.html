@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10. Value Function Approximation — rl notebook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,400..700,0..100,0..1&family=Gaegu:wght@400;700&family=Geist:wght@400;500&family=Gowun+Dodum&family=JetBrains+Mono&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script defer src="assets/app.js"></script>
+<script defer src="assets/widgets.js"></script>
+<script defer src="assets/widgets2.js?v=4"></script>
+<script defer src="assets/anim.js"></script>
+<script defer src="assets/notes.js"></script>
+</head>
+<body data-ch="10">
+
+<div class="wrap">
+  <div class="hero">
+    <span class="kicker">lecture 10 · 표 대신 함수로</span>
+    <h1 class="display">value function<br>approximation</h1>
+    <p class="lede">바둑은 상태가 \(10^{170}\)개 — 표(lookup table)로는 불가능해요. 가치를 <span class="mk">가중치 \(w\)를 가진 함수 \(v_w(s)\)</span>로 근사하고, MC·TD 타깃으로 \(w\)를 SGD 업데이트해요. 선형 근사, semi-gradient, 수렴과 발산(deadly triad), LSTD와 experience replay까지.</p>
+    <div class="meta">원본: 10.Function Approximation.pdf (45 slides) · Hyelim Shin, PNU IE</div>
+    <div data-sticker="heart" data-rot="-9" style="right:8%;top:70px;width:64px;height:58px"></div>
+    <div data-sticker="bolt" data-rot="12" style="right:19%;top:200px;width:56px;height:74px"></div>
+  </div>
+
+  <div class="page-grid">
+    <aside class="toc"></aside>
+    <main class="lesson">
+
+<h2 class="part-title"><small>part 1</small>why approximate?</h2>
+
+<section class="card tint" id="large" data-toc="큰 문제와 VFA">
+  <h2>Large-Scale RL <span class="ko">표로는 안 되는 문제</span></h2>
+  <span class="slide-ref">p.3 – 4</span>
+  <p>체스 \(10^{123}\)개 상태, 바둑 \(10^{170}\)개, 헬리콥터(연속 상태), 로봇(현실 세계).</p>
+  <div class="cols">
+    <div class="box"><h4>지금까지: lookup table</h4><p>상태마다 \(V(s)\), 상태-행동마다 \(Q(s,a)\) 한 칸씩.<br>문제: ① 메모리에 다 못 담음 ② 상태 하나하나 따로 배우면 너무 느림</p></div>
+    <div class="box"><h4>해결: function approximation</h4><p>\(v_w(s) \approx v_\pi(s)\), \(q_w(s,a) \approx q_\pi(s,a)\)<br>본 상태에서 <b>못 본 상태로 일반화</b>, \(w\)를 MC나 TD로 업데이트</p></div>
+  </div>
+</section>
+
+<section class="card" id="classes" data-toc="근사 함수의 종류">
+  <h2>Classes of Function Approximation <span class="ko">RL이 특별한 이유</span></h2>
+  <span class="slide-ref">p.5 – 7</span>
+  <p>원리상 어떤 근사기든 쓸 수 있지만, RL 데이터는 지도학습과 달라요:</p>
+  <ul><li>경험이 <b>i.i.d.가 아님</b> — 연속된 스텝끼리 상관</li><li>에이전트의 정책이 받는 데이터에 영향</li><li>회귀 타깃이 <b>비정상(non-stationary)</b>: 정책이 바뀌어서, 부트스트래핑 때문에, 환경 자체가 변해서(다른 학습 에이전트), 세상이 커서</li></ul>
+  <div class="tbl-wrap"><table class="t">
+    <thead><tr><th>종류</th><th>형태</th><th>특징</th></tr></thead>
+    <tbody>
+      <tr><td>Tabular</td><td>상태마다 한 칸</td><td>이론 좋음, 확장·일반화 안 됨</td></tr>
+      <tr><td>Linear</td><td>\(v_w(s) = w^T\mathbf x(s)\), 고정 특징 \(\mathbf x:\S\to\R^n\)</td><td>이론 꽤 좋음, <b>좋은 특징</b>이 필요</td></tr>
+      <tr><td>Non-linear (신경망)</td><td>\(v_w(s) = \mathrm{NN}_w(s)\)</td><td>이론은 덜 알려졌지만 확장성 좋음, 특징을 덜 고민. (Deep) NN이 인기</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<h2 class="part-title"><small>part 2</small>prediction with sgd</h2>
+
+<section class="card" id="sgd" data-toc="SGD로 가치 근사">
+  <h2>Approximate Values by SGD <span class="ko">평균제곱오차 줄이기</span></h2>
+  <span class="slide-ref">p.9 – 10</span>
+  <div class="eq">\[ J(w) = \E_{S\sim d}\big[(v_\pi(S) - v_w(S))^2\big] \]
+  \[ \Delta w = -\tfrac12\alpha\nabla_w J(w) = \alpha\,\E\big[(v_\pi(S) - v_w(S))\nabla_w v_w(S)\big] \qquad \text{(SGD: } \Delta w = \alpha(G_t - v_w(S_t))\nabla_w v_w(S_t)) \]</div>
+  <p>\(d\): 상태 분포(보통 정책과 환경이 만드는 방문 분포). \(\tfrac12\)은 제곱을 미분할 때 나오는 2를 없애려고 붙인 상수.</p>
+  <div class="note"><span class="hand">진짜 \(v_\pi\)를 모르잖아?</span>MC 리턴 \(G_t\)는 \(v_\pi(S_t)\)의 <b>불편 샘플</b>이라 대신 넣어요. TD에서는 \(R + \gamma v_w(S')\)를 넣고요(아래).</div>
+</section>
+
+<section class="card" id="linear" data-toc="특징 벡터 · 선형 근사">
+  <h2>Linear Value Function Approximation <span class="ko">업데이트 = 스텝 × 오차 × 특징</span></h2>
+  <span class="slide-ref">p.12 – 13</span>
+  <p>상태를 특징 벡터로: \(\mathbf x(s) = (x_1(s), \dots, x_n(s))^T\), 줄여서 \(\mathbf x_t = \mathbf x(S_t)\). 예: 로봇과 랜드마크의 거리, 주가 추세, 체스 말 배치.</p>
+  <div class="eq">\[ v_w(s) = w^T\mathbf x(s) = \sum_{j=1}^n x_j(s)w_j, \qquad J(w) = \E\big[(v_\pi(S) - w^T\mathbf x(S))^2\big] \text{ 는 } w \text{에 대한 2차식} \]
+  \[ \nabla_w v_w(S_t) = \mathbf x_t \;\Rightarrow\; \Delta w = \alpha\big(v_\pi(S_t) - v_w(S_t)\big)\mathbf x_t \]</div>
+  <ul><li>2차식이라 SGD가 <b>전역 최적</b>으로 수렴.</li><li>테이블은 선형의 특수한 경우: 원-핫 특징 \(\mathbf x(s) = (0,\dots,1,\dots,0)\)이면 \(w_s = V(s)\).</li></ul>
+</section>
+
+<section class="card" id="incremental" data-toc="MC · TD · TD(λ) 타깃">
+  <h2>Incremental Prediction Algorithms <span class="ko">\(v_\pi\) 자리에 타깃</span></h2>
+  <span class="slide-ref">p.14 – 16</span>
+  <div class="tbl-wrap"><table class="t">
+    <thead><tr><th></th><th>타깃</th><th>업데이트</th><th>성질</th></tr></thead>
+    <tbody>
+      <tr><td>MC</td><td>\(G_t\)</td><td>\(\Delta w = \alpha(G_t - v_w(S_t))\nabla_w v_w(S_t)\)</td><td>불편 샘플 → "지도학습", 선형이면 전역 최적, 비선형이어도 (국소 최적으로) 수렴</td></tr>
+      <tr><td>TD(0)</td><td>\(R_{t+1} + \gamma v_w(S_{t+1})\)</td><td>\(\Delta w = \alpha\delta_t\nabla_w v_w(S_t)\) (선형: \(\alpha\delta_t\mathbf x_t\))</td><td>편향된 샘플, 타깃이 \(w\)에 의존 → 비정상 회귀</td></tr>
+      <tr><td>TD(λ)</td><td>\(G_t^\lambda = R_{t+1} + \gamma[(1-\lambda)v_w(S_{t+1}) + \lambda G_{t+1}^\lambda]\)</td><td>\(\Delta w = \alpha(G_t^\lambda - v_w(S_t))\nabla_w v_w(S_t)\)</td><td>forward view</td></tr>
+      <tr><td>backward TD(λ)</td><td></td><td>\(\Delta w = \alpha\delta_t E_t,\ E_t = \gamma\lambda E_{t-1} + \nabla_w v_w(S_t)\)</td><td>trace도 \(w\)와 같은 차원</td></tr>
+    </tbody>
+  </table></div>
+  <div class="label"><span class="tag">semi-gradient</span> TD의 손실 \(J(w) = \E[(R + \gamma v_w(S') - v_w(S))^2]\)에서 <b>타깃 쪽 \(v_w(S')\)도 \(w\)에 의존</b>하지만, 그 부분은 미분하지 않고 \(\nabla v_w(S)\)만 써요. 그래서 "반쪽 기울기(semi-gradient)".</div>
+  <h4>손계산 (아래 위젯 기본값)</h4>
+  <p>\(w = (0.5, -0.2, 1)\), \(\mathbf x(S) = (1,0,1)\), \(\mathbf x(S') = (0,1,1)\), \(R=1,\ \gamma=0.9,\ \alpha=0.1\).</p>
+  <div class="eq">\[ v_w(S) = 1.5,\ v_w(S') = 0.8,\ \delta = 1 + 0.9(0.8) - 1.5 = 0.22 \;\Rightarrow\; w \leftarrow w + 0.1(0.22)(1,0,1) = (0.522, -0.2, 1.022) \]</div>
+  <p>MC로 \(G = 3\)이었다면: 오차 \(3 - 1.5 = 1.5\) → \(w \leftarrow (0.65, -0.2, 1.15)\). 특징이 0인 성분(\(w_2\))은 안 바뀌어요.</p>
+  <div data-widget="lintd"></div>
+</section>
+
+<section class="card" id="semi-td0" data-toc="Semi-gradient TD(0) 알고리즘">
+  <h2>Semi-gradient TD(0) for Linear \(v_w\)</h2>
+  <span class="slide-ref">p.17</span>
+<pre class="code"><span class="k">for</span> each episode:
+  initialize S
+  <span class="k">for</span> each step of episode:
+    choose A ~ π(·|S);  take A, observe R, S′
+    w ← w + α [R + γ v_w(S′) − v_w(S)] x(S)
+    S ← S′
+  <span class="k">until</span> S is terminal</pre>
+</section>
+
+<h2 class="part-title"><small>part 3</small>control</h2>
+
+<section class="card" id="control" data-toc="행동가치 근사 (action-in / out)">
+  <h2>Control with VFA <span class="ko">\(q_w \approx q_\pi\) + ε-greedy</span></h2>
+  <span class="slide-ref">p.19 – 22</span>
+  <p>정책 평가: 근사 \(q_w \approx q_\pi\) / 정책 개선: ε-greedy. (GPI 그대로, 표만 함수로)</p>
+  <div class="cols">
+    <div class="box"><h4>Method 1: action-in</h4><div class="eq">\[ q_w(s,a) = \mathbf x(s,a)^Tw \]
+    \[ \Delta w = \alpha(q_\pi(s,a) - q_w(s,a))\,\mathbf x(s,a) \]</div><p>상태+행동을 함께 특징으로 넣음. 같은 <b>가중치</b>를 공유. 연속 행동에 쉬움.</p></div>
+    <div class="box"><h4>Method 2: action-out</h4><div class="eq">\[ \mathbf q_w(s) = W\mathbf x(s),\ W\in\R^{m\times n} \]
+    \[ q_w(s,a) = \mathbf x(s)^Tw_a \ (w_a = a\text{번째 행}) \]
+    \[ \Delta w_a = \alpha(q_\pi(s,a) - q_w(s,a))\mathbf x(s),\ \Delta w_b = 0\ (b\ne a) \]</div><p>상태만 넣고 행동 수만큼 출력. 같은 <b>특징</b>을 공유. 작은 이산 행동에 흔함(DQN).</p></div>
+  </div>
+  <p>행렬로: \(\Delta W = \alpha(q_\pi(s,a) - q_w(s,a))\,\mathbf i_a\mathbf x(s)^T\), \(\mathbf i_a\) = \(a\)번째만 1인 원-핫. 일반적으로 어느 쪽이 낫다고 할 수는 없어요.</p>
+</section>
+
+<section class="card" id="sarsa" data-toc="Episodic semi-gradient SARSA">
+  <h2>Episodic Semi-gradient SARSA</h2>
+  <span class="slide-ref">p.23</span>
+<pre class="code"><span class="k">for</span> each episode:
+  S, A ← initial state and action (e.g., ε-greedy)
+  <span class="k">for</span> each step:
+    take A, observe R, S′
+    <span class="k">if</span> S′ is terminal:
+      w ← w + α [R − q_w(S,A)] ∇q_w(S,A);  go to next episode
+    choose A′ from q_w(S′,·)  (e.g., ε-greedy)
+    w ← w + α [R + γ q_w(S′,A′) − q_w(S,A)] ∇q_w(S,A)
+    S ← S′;  A ← A′</pre>
+</section>
+
+<h2 class="part-title"><small>part 4</small>convergence &amp; divergence</h2>
+
+<section class="card" id="conv-mc-td" data-toc="MC · TD 고정점">
+  <h2>Convergence of MC and TD <span class="ko">선형일 때 어디로 가나</span></h2>
+  <span class="slide-ref">p.25 – 28</span>
+  <div class="cols">
+    <div class="box"><h4>MC</h4><div class="eq">\[ w_{MC} = \arg\min_w\E_\pi[(G_t - v_w(S_t))^2] = \E[\mathbf x_t\mathbf x_t^T]^{-1}\E[G_t\mathbf x_t] \]</div><p>검증: 기울기 0 → \(\E[(G_t - \mathbf x_t^Tw)\mathbf x_t] = 0\) → \(\E[\mathbf x_t\mathbf x_t^T]w = \E[G_t\mathbf x_t]\). 상태가 마르코프가 아니어도 됨(데이터·특징만 의존).</p></div>
+    <div class="box"><h4>TD</h4><div class="eq">\[ w_{TD} = \E\big[\mathbf x_t(\mathbf x_t - \gamma\mathbf x_{t+1})^T\big]^{-1}\E[R_{t+1}\mathbf x_t] \]</div><p>검증: 기대 업데이트 0 → \(\E[(R_{t+1} + \gamma\mathbf x_{t+1}^Tw - \mathbf x_t^Tw)\mathbf x_t] = 0\). (continuing, \(\gamma < 1\), \(\alpha_t \to 0\))</p></div>
+  </div>
+  <ul><li>두 해는 <b>다름</b>. 점근적으로는 MC 해가 보통 더 좋음(예측 오차 최소), TD는 보통 <b>더 빨리</b> 수렴(특히 중간 λ나 n).</li></ul>
+  <div class="eq">\[ VE(w) = \|v_\pi - v_w\|_{d_\pi} = \sum_s d_\pi(s)(v_\pi(s) - v_w(s))^2, \qquad VE(w_{TD}) \le \frac{1}{1-\gamma}VE(w_{MC}) = \frac{1}{1-\gamma}\min_w VE(w) \]</div>
+  <p>MC는 value error를 최소화하고, TD의 value error는 그 \(1/(1-\gamma)\)배 이내로 묶여요 (γ가 1에 가까울수록 느슨).</p>
+</section>
+
+<section class="card" id="not-gradient" data-toc="TD는 기울기가 아니다 · 발산 예제">
+  <h2>TD Is Not a Gradient <span class="ko">그래서 발산할 수도</span></h2>
+  <span class="slide-ref">p.29 – 31</span>
+  <p>TD 업데이트 \(w \leftarrow w + \alpha(r + \gamma v_w(s') - v_w(s))\nabla v_w(s)\)는 어떤 함수의 진짜 기울기가 아니에요. 확률적 근사(stochastic approximation)의 한 종류일 뿐 — SGD는 (조건만 맞으면) 항상 수렴하지만 <b>TD는 아닐 수 있어요</b>.</p>
+  <h4>예제: 특징 \(x = 1\) 상태 → \(x = 2\) 상태, 보상 0 (\(v = w\) → \(v = 2w\))</h4>
+  <div class="eq">\[ w_{t+1} = w_t + \alpha_t\big(0 + \gamma\cdot 2w_t - w_t\big)\cdot 1 = \big(1 + \alpha_t(2\gamma - 1)\big)w_t \]</div>
+  <p>왼쪽 상태만 계속 업데이트(off-policy처럼)하면, \(w_t > 0\)이고 \(\gamma > \tfrac12\)일 때 \(w_{t+1} > w_t\) → \(w_t \to \infty\). 진짜 값은 0인데!</p>
+  <div class="label"><span class="tag">deadly triad</span> <b>부트스트래핑 + off-policy 학습 + 함수 근사</b>를 함께 쓰면 발산할 수 있어요.</div>
+</section>
+
+<section class="card" id="triad" data-toc="Deadly triad 세 가지 처방">
+  <h2>Deadly Triad <span class="ko">하나만 빼면 괜찮아진다</span></h2>
+  <span class="slide-ref">p.32 – 34</span>
+  <div class="tbl-wrap"><table class="t">
+    <thead><tr><th>바꾼 것</th><th>업데이트</th><th>결과</th></tr></thead>
+    <tbody>
+      <tr><td>on-policy로 에피소드 전체 (왼쪽 → 오른쪽 → 종료, 둘 다 업데이트)</td><td>\(\Delta w = \alpha(2\gamma w - w)\cdot1 + \alpha(0 - 2w)\cdot2 = \alpha(2\gamma - 5)w\)</td><td>모든 \(\gamma\in[0,1]\)에서 배수 음수 → <b>수렴</b> (w → 0, 최적)</td></tr>
+      <tr><td>tabular 특징 \(x = (1,0), (0,1)\)</td><td>그냥 회귀</td><td>최적은 아닐 수 있어도 <b>발산 없음</b>. 왼쪽만 업데이트하면 \(w_0 \to \gamma w_1\), \(w_1\)은 초기값 그대로</td></tr>
+      <tr><td>multi-step (λ-return), 왼쪽만</td><td>\(\Delta w = \alpha(2\gamma(1-\lambda) - 1)w\)</td><td>\(2\gamma(1-\lambda) < 1 \iff \lambda > 1 - \tfrac{1}{2\gamma}\) 이면 수렴</td></tr>
+    </tbody>
+  </table></div>
+  <p class="hint">λ-return 유도: \(\Delta w = \alpha(r + \gamma[(1-\lambda)v(s') + \lambda(r' + v(s''))] - v(s))\), \(r = r' = v(s'') = 0\) 대입.</p>
+  <div data-widget="divergence"></div>
+</section>
+
+<section class="card" id="residual" data-toc="Residual Bellman update">
+  <h2>Residual Bellman Updates <span class="ko">진짜 기울기를 쓰면?</span></h2>
+  <span class="slide-ref">p.35</span>
+  <div class="cols">
+    <div class="box"><h4>TD (semi-gradient)</h4><p>\(\Delta w = \alpha\delta_t\nabla v_w(S_t)\) — \(v_w(S_{t+1})\)의 \(w\) 의존성 무시</p></div>
+    <div class="box"><h4>Bellman residual gradient</h4><p>손실 \(\E[\delta_t^2]\)의 진짜 기울기: \(\Delta w = \alpha\delta_t\nabla_w\big(v_w(S_t) - \gamma v_w(S_{t+1})\big)\)</p></div>
+  </div>
+  <p>실전에서는 <b>더 나쁜 경우가 많아요</b>: Bellman residual은 값을 "부드럽게(smooth)" 만들고, TD는 "예측(predict)"해요. 부드러워진 값은 나쁜 결정을 낳을 수 있어요.</p>
+</section>
+
+<section class="card" id="conv-table" data-toc="수렴 표 (예측·제어)">
+  <h2>Convergence Tables <span class="ko">시험용 정리</span></h2>
+  <span class="slide-ref">p.36 – 37</span>
+  <div class="cols">
+    <div><h4>Prediction</h4><div class="tbl-wrap"><table class="t">
+      <thead><tr><th></th><th></th><th>Table</th><th>Linear</th><th>Non-linear</th></tr></thead>
+      <tbody>
+        <tr><td rowspan="2">On-policy</td><td>MC</td><td>O</td><td>O</td><td>O</td></tr>
+        <tr><td>TD</td><td>O</td><td>O</td><td><b>X</b></td></tr>
+        <tr><td rowspan="2">Off-policy</td><td>MC</td><td>O</td><td>O</td><td>O</td></tr>
+        <tr><td>TD</td><td>O</td><td><b>X</b></td><td><b>X</b></td></tr>
+      </tbody></table></div></div>
+    <div><h4>Control</h4><div class="tbl-wrap"><table class="t">
+      <thead><tr><th></th><th>Table</th><th>Linear</th><th>Non-linear</th></tr></thead>
+      <tbody>
+        <tr><td>MC control</td><td>O</td><td>(O)</td><td>X</td></tr>
+        <tr><td>SARSA</td><td>O</td><td>(O)</td><td>X</td></tr>
+        <tr><td>Q-learning</td><td>O</td><td><b>X</b></td><td>X</td></tr>
+      </tbody></table></div><p class="hint">(O): 최적 근처에서 진동(chatter)</p></div>
+  </div>
+  <div class="note"><span class="hand">외우는 법</span>MC는 진짜 SGD라 거의 다 O. TD는 비선형이거나 off-policy면 X. Q-learning(=off-policy TD)은 선형부터 X → 그래서 12장 DQN이 replay·target network로 버텨요.</div>
+</section>
+
+<h2 class="part-title"><small>part 5</small>batch methods</h2>
+
+<section class="card" id="batch" data-toc="Batch RL · LSTD">
+  <h2>Batch RL &amp; LSTD <span class="ko">한 번 모은 데이터를 최대한</span></h2>
+  <span class="slide-ref">p.39 – 44</span>
+  <p>SGD는 간단하지만 <b>샘플 효율이 낮아요</b>. Batch 방법은 주어진 경험(training data)에 가장 잘 맞는 가치함수를 찾아요.</p>
+  <p>TD 고정점의 기댓값을 <b>경험적 평균</b>으로 바꾸면 닫힌 해:</p>
+  <div class="eq">\[ \frac1t\sum_{i=0}^{t}\big(R_{i+1} + \gamma v_w(S_{i+1}) - v_w(S_i)\big)\mathbf x_i = 0 \;\Rightarrow\; w_{LSTD} = \underbrace{\Big(\sum_{i=0}^{t}\mathbf x_i(\mathbf x_i - \gamma\mathbf x_{i+1})^T\Big)^{-1}}_{A_t^{-1}}\underbrace{\sum_{i=0}^{t}R_{i+1}\mathbf x_i}_{b_t} \]</div>
+  <ul>
+    <li>나이브: \(A_{t+1} = A_t + \mathbf x_t(\mathbf x_t - \gamma\mathbf x_{t+1})^T\), \(b_{t+1} = b_t + R_{t+1}\mathbf x_t\), 매번 역행렬 \(O(n^3)\)</li>
+    <li>빠르게 \(O(n^2)\): Sherman-Morrison으로 \(A^{-1}\)을 직접 갱신 \[ A_{t+1}^{-1} = A_t^{-1} - \frac{A_t^{-1}\mathbf x_t(\mathbf x_t - \gamma\mathbf x_{t+1})^TA_t^{-1}}{1 + (\mathbf x_t - \gamma\mathbf x_{t+1})^TA_t^{-1}\mathbf x_t} \]</li>
+  </ul>
+<pre class="code">A⁻¹ ← ε⁻¹ I;  b ← 0
+<span class="k">for</span> each episode:  initialize s;  x ← x(s)
+  <span class="k">for</span> each step:
+    a ~ π(·|s), observe r, s′;  x′ ← x(s′)
+    v ← (A⁻¹)ᵀ (x − γx′)
+    A⁻¹ ← A⁻¹ − (A⁻¹ x) vᵀ / (1 + vᵀ x)
+    b ← b + r x;   w ← A⁻¹ b
+    s ← s′;  x ← x′</pre>
+  <ul><li>극한에서 LSTD와 TD는 <b>같은 고정점</b>.</li><li>확장: LSTD(λ) (multi-step), LSTDQ (행동가치), LSPI (최소제곱 정책 반복).</li></ul>
+</section>
+
+<section class="card" id="replay" data-toc="Experience Replay">
+  <h2>Experience Replay <span class="ko">지난 경험을 다시 꺼내 쓰기</span></h2>
+  <span class="slide-ref">p.45</span>
+  <p>경험 \(\mathcal D = \{S_0, A_0, R_1, S_1, \dots, S_t\}\)을 저장해 두고 반복:</p>
+  <ol><li>전이 \((S_n, A_n, R_{n+1}, S_{n+1})\), \(n \le t\) 를 샘플</li><li>SGD 업데이트 \(\Delta w = \alpha(R_{n+1} + \gamma v_w(S_{n+1}) - v_w(S_n))\nabla_w v_w(S_n)\)</li><li>옛 데이터를 <b>재사용</b></li></ol>
+  <p>이것도 batch 학습의 한 형태. <b>주의</b>: 정책이 바뀌면 저장된 데이터는 off-policy가 돼요. → 12장 DQN의 핵심 부품.</p>
+</section>
+
+<section class="card tint" id="quiz10" data-toc="셀프 체크 퀴즈">
+  <h2>Self-check <span class="ko">스스로 확인하기</span></h2>
+  <details class="quiz"><summary>선형 VFA 의 업데이트를 한 줄로?</summary>
+    <div class="ans">\(\Delta w = \alpha\,(\text{타깃} - w^T\mathbf x(S))\,\mathbf x(S)\) — 스텝 × 예측오차 × 특징.</div></details>
+  <details class="quiz"><summary>왜 TD 업데이트를 semi-gradient 라고 하나?</summary>
+    <div class="ans">타깃 \(R + \gamma v_w(S')\)도 \(w\)에 의존하지만 그 부분은 미분하지 않고 \(\nabla v_w(S)\)만 쓰기 때문.</div></details>
+  <details class="quiz"><summary>Deadly triad 세 요소와, 예제에서 발산 조건은?</summary>
+    <div class="ans">부트스트래핑 + off-policy + 함수 근사. \(w \to 2w\) 예제에서 왼쪽 상태만 TD(0) 업데이트하면 \(\gamma > 1/2\)일 때 발산.</div></details>
+  <details class="quiz"><summary>선형 함수 근사에서 수렴이 보장되지 않는 예측 알고리즘은?</summary>
+    <div class="ans">Off-policy TD. (제어에서는 Q-learning)</div></details>
+  <details class="quiz"><summary>MC 해와 TD 해 중 value error 가 작은 쪽, 그리고 TD 의 오차 상한은?</summary>
+    <div class="ans">MC 해가 value error 최소. \(VE(w_{TD}) \le \frac{1}{1-\gamma}VE(w_{MC})\).</div></details>
+  <details class="quiz"><summary>LSTD 의 해와 Sherman-Morrison 을 쓰는 이유는?</summary>
+    <div class="ans">\(w = (\sum\mathbf x_i(\mathbf x_i - \gamma\mathbf x_{i+1})^T)^{-1}\sum R_{i+1}\mathbf x_i\). 매번 역행렬(\(O(n^3)\)) 대신 \(A^{-1}\)을 rank-1 갱신(\(O(n^2)\)).</div></details>
+  <details class="quiz"><summary>Action-in 과 action-out 은 각각 무엇을 공유하나?</summary>
+    <div class="ans">Action-in \(q = w^T\mathbf x(s,a)\): 같은 가중치. Action-out \(\mathbf q = W\mathbf x(s)\): 같은 특징. 연속 행동은 action-in, 작은 이산 행동은 action-out(DQN).</div></details>
+<div class="quiz-cta"><div class="qc-text"><span class="hand">다 풀어 봤으면?</span><b>10장 퀴즈로 진짜 실력 확인하기</b><span>선형 TD 한 스텝 계산, 발산 조건, 수렴 표 함정까지. 바로 채점하고 틀린 건 오답노트에 모아 줘요.</span></div><div class="qc-btns"><a class="pill" href="quiz.html?ch=10">10장 퀴즈 풀기 →</a><a class="pill small" href="quiz.html?ch=all">전체 퀴즈</a></div></div>
+</section>
+
+<nav class="ch-nav"></nav>
+    </main>
+  </div>
+</div>
+</body>
+</html>
