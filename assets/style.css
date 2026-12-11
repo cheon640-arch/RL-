@@ -643,3 +643,12 @@ a.ch-card .rev-count { position: absolute; right: 18px; bottom: 18px; font-famil
 .hint { font-family: var(--font-ui); font-size: 14px; color: var(--muted); margin: 8px 0; }
 .fix { background: #fff1e6; border: 1.5px dashed var(--orange); border-radius: 10px; padding: 10px 14px; margin: 12px 0; font-size: 15px; }
 .fix b.t { color: var(--orange); display: block; font-family: var(--font-hand); font-size: 20px; }
+
+/* 아무 데나 글자 쓰기 (T 모드) */
+.ann-text { position: absolute; pointer-events: auto; display: flex; align-items: flex-start; gap: 2px; max-width: 420px; z-index: 7; }
+.ann-text .at-body { font-family: var(--font-hand); font-size: 21px; line-height: 1.25; min-width: 14px; min-height: 26px; padding: 0 3px; outline: none; white-space: pre-wrap; word-break: keep-all; border-radius: 4px; cursor: text; }
+.ann-text .at-body:focus { background: rgba(255,255,255,.75); box-shadow: 0 0 0 1px currentColor; }
+.ann-text .at-grip { opacity: 0; cursor: grab; font-size: 13px; color: var(--muted); padding-top: 4px; user-select: none; touch-action: none; }
+.ann-text:hover .at-grip, .ann-text:focus-within .at-grip { opacity: 1; }
+body.mode-text main.lesson { cursor: text; }
+body.mode-text main.lesson section.card { user-select: none; -webkit-user-select: none; }
