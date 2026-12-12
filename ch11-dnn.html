@@ -8,10 +8,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,400..700,0..100,0..1&family=Gaegu:wght@400;700&family=Geist:wght@400;500&family=Gowun+Dodum&family=JetBrains+Mono&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
-<link rel="stylesheet" href="assets/style.css?v=2">
+<link rel="stylesheet" href="assets/style.css?v=4">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
-<script defer src="assets/app.js"></script>
+<script defer src="assets/app.js?v=2"></script>
+<script defer src="assets/figs.js?v=2"></script>
 <script defer src="assets/widgets.js"></script>
 <script defer src="assets/widgets2.js?v=4"></script>
 <script defer src="assets/anim.js"></script>
@@ -38,41 +39,53 @@
 <section class="card tint" id="perceptron" data-toc="퍼셉트론">
   <h2>Perceptron <span class="ko">뉴런 하나</span></h2>
   <span class="slide-ref">p.2 – 4</span>
-  <p>뉴런은 수상돌기로 신호를 받고, 합친 신호가 임계값을 넘으면 축삭으로 신호를 보내요. 인공 뉴런: 입력 \(x\), 가중치 \(W\), 편향 \(b\), 출력 \(y\).</p>
-  <div class="eq">\[ y = \begin{cases} 1 & \text{if } \sum_{i}^{n}W_ix_i + b \ge 0\\ 0 & \text{if } \sum_{i}^{n}W_ix_i + b < 0 \end{cases} \quad \text{(계단 함수)} \]</div>
+  <p><b>[Remind] p.2</b>: 10장 근사 함수 종류 중 마지막 — <b>Non-linear</b>: 이론은 덜 알려졌지만 확장성이 좋고 특징을 덜 고민해도 됨. (Deep) 신경망이 잘 동작해서 인기. 이 장은 그 신경망 자체를 배워요.</p>
+  <p><b>생물 뉴런 (p.3)</b>: 수상돌기(dendrite)로 신호를 받고, 합친 신호가 <b>임계값</b>을 넘으면 축삭(axon)을 따라 신호를 내보내요.</p>
+  <figure class="fig" data-fig="perceptron"><figcaption>p.4 그림 다시 그리기: 인공 뉴런(퍼셉트론). 입력 \(x\)(input feature)에 가중치 \(W\)를 곱해 더하고, 편향 \(b\)(항상 1 이 들어오는 입력의 가중치)를 더한 값이 0 이상이면 1, 아니면 0.</figcaption></figure>
+  <div class="eq">\[ y = \begin{cases} 1 & \text{if } \sum_{i}^{n}W_ix_i + b \ge 0\\ 0 & \text{if } \sum_{i}^{n}W_ix_i + b < 0 \end{cases} \]</div>
+  <div class="prob"><span class="ptitle">미니 예제</span>\(W = (0.5,\ 0.5)\), \(b = -0.7\)인 퍼셉트론에 \((x_1, x_2) = (1, 0)\)과 \((1, 1)\)을 넣으면?</div>
+  <div class="sol"><span class="ptitle">풀이</span>\((1,0)\): \(0.5 - 0.7 = -0.2 < 0\) → \(y = 0\). \((1,1)\): \(0.5 + 0.5 - 0.7 = 0.3 \ge 0\) → \(y = 1\). 입력 넷 중 (1,1)만 1 → 이 퍼셉트론은 <b>AND</b> 게이트예요.</div>
 </section>
 
 <section class="card" id="activation" data-toc="활성화 함수">
   <h2>Activation Function <span class="ko">입력을 변환해 출력</span></h2>
   <span class="slide-ref">p.5</span>
+  <p>입력을 받아 수학적 변환을 해서 출력하는 함수. 퍼셉트론의 "0 이상이면 1"도 활성화 함수(step)예요.</p>
+  <figure class="fig" data-fig="act"><figcaption>p.5 그림(Tanh, ReLU) + Step, Sigmoid 를 같은 축에 다시 그림.</figcaption></figure>
   <div class="tbl-wrap"><table class="t">
     <thead><tr><th>함수</th><th>식</th><th>값 범위 · 메모</th></tr></thead>
     <tbody>
-      <tr><td>Step</td><td>\(\mathbf 1(z \ge 0)\)</td><td>{0, 1}, 미분 불가 → 역전파 못 씀</td></tr>
-      <tr><td>Sigmoid (logistic)</td><td>\(\sigma(z) = 1/(1+e^{-z})\)</td><td>(0, 1), \(\sigma' = \sigma(1-\sigma)\)</td></tr>
-      <tr><td>Tanh</td><td>\(\tanh z\)</td><td>(−1, 1)</td></tr>
-      <tr><td>ReLU</td><td>\(\max(0, z)\)</td><td>[0, ∞), DQN 코드(12장)의 은닉층</td></tr>
+      <tr><td>Step</td><td>\(\mathbf 1(z \ge 0)\)</td><td>{0, 1}, 0 에서 끊김 → 기울기가 0 이거나 없음 → 역전파 못 씀</td></tr>
+      <tr><td>Sigmoid (logistic)</td><td>\(\sigma(z) = 1/(1+e^{-z})\)</td><td>(0, 1), 미분 \(\sigma'(z) = \sigma(z)(1-\sigma(z))\) — 역전파 예제에서 씀</td></tr>
+      <tr><td>Tanh</td><td>\(\tanh z = \dfrac{e^z - e^{-z}}{e^z + e^{-z}}\)</td><td>(−1, 1), 0 중심</td></tr>
+      <tr><td>ReLU</td><td>\(\max(0, z)\)</td><td>[0, ∞), 계산 쉬움, DQN 코드(12장)의 은닉층</td></tr>
     </tbody>
   </table></div>
 </section>
 
 <section class="card" id="xor" data-toc="XOR과 다층 퍼셉트론">
   <h2>Limitation of Perceptron → MLP <span class="ko">XOR은 직선 하나로 못 나눈다</span></h2>
-  <span class="slide-ref">p.6 – 7</span>
-  <p>퍼셉트론 하나는 직선(초평면) 하나로 나누는 것밖에 못 해요. XOR은 (0,1)·(1,0)만 1이라 직선 하나로 분리 불가. → 층을 쌓아요: \(s_1 = \mathrm{NAND}(x_1,x_2)\), \(s_2 = \mathrm{OR}(x_1,x_2)\), \(y = \mathrm{AND}(s_1, s_2)\).</p>
-  <div class="tbl-wrap"><table class="t" style="max-width:420px">
+  <span class="slide-ref">p.6 – 8</span>
+  <p><b>p.6 질문</b>: 퍼셉트론이 XOR\((x_1, x_2)\)를 표현할 수 있을까? → <b>없어요</b>. 퍼셉트론은 \(W_1x_1 + W_2x_2 + b = 0\)이라는 <b>직선 하나</b>로 평면을 둘로 나누는 것밖에 못 하는데, XOR 은 (0,1)·(1,0)이 1, (0,0)·(1,1)이 0 이라 대각선 위치에 섞여 있어서 직선 하나로 가를 수 없어요.</p>
+  <p><b>해결 (p.7)</b>: 층을 쌓아요. 은닉층에 NAND 와 OR, 출력층에 AND:</p>
+  <figure class="fig" data-fig="xornet"><figcaption>p.7 그림 다시 그리기: MultiLayer Perceptron(MLP). \(s_1 = \mathrm{NAND}(x_1, x_2)\), \(s_2 = \mathrm{OR}(x_1, x_2)\), \(y = \mathrm{AND}(s_1, s_2)\).</figcaption></figure>
+  <div class="tbl-wrap"><table class="t" style="max-width:440px">
     <thead><tr><th>x₁</th><th>x₂</th><th>s₁ (NAND)</th><th>s₂ (OR)</th><th>y (AND)</th></tr></thead>
-    <tbody><tr><td>0</td><td>0</td><td>1</td><td>0</td><td>0</td></tr><tr><td>1</td><td>0</td><td>1</td><td>1</td><td>1</td></tr><tr><td>0</td><td>1</td><td>1</td><td>1</td><td>1</td></tr><tr><td>1</td><td>1</td><td>0</td><td>1</td><td>0</td></tr></tbody>
+    <tbody><tr><td>0</td><td>0</td><td>1</td><td>0</td><td>0</td></tr><tr><td>0</td><td>1</td><td>1</td><td>1</td><td>1</td></tr><tr><td>1</td><td>0</td><td>1</td><td>1</td><td>1</td></tr><tr><td>1</td><td>1</td><td>0</td><td>1</td><td>0</td></tr></tbody>
   </table></div>
-  <p>입력층 → 은닉층 → 출력층. 은닉층이 2개 이상이면 <b>DNN</b>, 그런 망을 학습하는 것이 <b>딥러닝</b> (MLP 말고도 CNN 등 여러 구조).</p>
+  <div class="prob"><span class="ptitle">직접 확인: 가중치로 만들어 보기</span>NAND: \(W = (-0.5, -0.5),\ b = 0.7\) / OR: \(W = (0.5, 0.5),\ b = -0.2\) / AND: \(W = (0.5, 0.5),\ b = -0.7\). 입력 (1, 1)에서 y 는?</div>
+  <div class="sol"><span class="ptitle">풀이</span>\(s_1\): \(-0.5 - 0.5 + 0.7 = -0.3 < 0\) → 0. \(s_2\): \(0.5 + 0.5 - 0.2 = 0.8\) → 1. \(y = \mathrm{AND}(0, 1)\): \(0 + 0.5 - 0.7 = -0.2\) → <b>0</b>. 입력 (1, 0)이면 \(s_1 = 1\) (0.2), \(s_2 = 1\) (0.3), \(y\): \(0.5 + 0.5 - 0.7 = 0.3\) → <b>1</b>. XOR 맞아요.</div>
+  <p><b>DNN (p.8)</b>: 은닉층이 <b>2개 이상</b>인 신경망. MLP 말고도 다양한 구조(CNN 등)가 있어요. <b>딥러닝(DL)</b> = 이런 깊은 신경망을 학습하는 것.</p>
 </section>
 
 <section class="card" id="dl" data-toc="(지도) 딥러닝과 손실">
   <h2>(Supervised) Deep Learning <span class="ko">가중치 탐색 = 손실 최소화</span></h2>
-  <span class="slide-ref">p.8 – 9</span>
-  <p>학습 = 고정된 네트워크의 가중치 \(w\)를 훈련 데이터에 가장 잘 맞도록 찾는 것. "잘 맞음"은 손실 \(L(w)\)로 측정:</p>
+  <span class="slide-ref">p.9</span>
+  <p>학습 = 고정된 네트워크 구조에서 <b>가중치 \(w\)</b>를 훈련 데이터에 가장 잘 맞도록 찾는 것. "잘 맞음"은 손실 \(L(w)\)로 측정:</p>
   <div class="eq">\[ \text{MSE} = \frac1n\sum_{i=1}^n(\hat y_i - y_i)^2, \qquad \text{Cross-entropy} = -\frac1n\sum_{i=1}^{n}\sum_{j=1}^{k}y_{ij}\log p_{ij} \]</div>
-  <p>\(L(w)\)를 <b>경사 하강</b>(07장 옵티마이저)으로 줄이고, 기울기 \(\nabla_wL\)은 <b>역전파</b>로 계산해요.</p>
+  <ul><li>MSE: 숫자를 맞히는 회귀. Cross-entropy: \(k\)개 중 하나를 고르는 분류 (\(y_{ij}\) = 정답이면 1, \(p_{ij}\) = 모델이 준 확률).</li>
+  <li>\(L(w)\)를 <b>경사 하강</b>(07장 옵티마이저)으로 줄이고, 기울기 \(\nabla_wL\)은 <b>역전파(backpropagation)</b>로 계산해요.</li>
+  <li>예 (p.9 그림): 음성 파형 → 숫자 벡터 → 모델 → 숫자 벡터 → 문장(받아쓰기), 영어 문장 → 프랑스어 문장(번역).</li></ul>
 </section>
 
 <h2 class="part-title"><small>part 2</small>forward &amp; backward</h2>
@@ -80,23 +93,35 @@
 <section class="card" id="forward" data-toc="순전파 손계산">
   <h2>Forward Propagation <span class="ko">입력 → 출력 → 손실</span></h2>
   <span class="slide-ref">p.10 – 11</span>
-  <p>입력 \(x = (0.1, 0.2)\), 정답 \(y = (0.4, 0.6)\), 활성화 = 시그모이드, 편향 없음. 가중치: \(W_1 = 0.3, W_2 = 0.25\) (→h₁), \(W_3 = 0.4, W_4 = 0.35\) (→h₂), \(W_5 = 0.45, W_6 = 0.4\) (→ŷ₁), \(W_7 = 0.7, W_8 = 0.6\) (→ŷ₂).</p>
-  <div class="eq">\[ \begin{aligned}
-  z_1 &= 0.3(0.1) + 0.25(0.2) = 0.08, & h_1 &= \sigma(0.08) = 0.52\\
-  z_2 &= 0.4(0.1) + 0.35(0.2) = 0.11, & h_2 &= \sigma(0.11) = 0.53\\
-  z_3 &= 0.45(0.52) + 0.4(0.53) = 0.45, & \hat y_1 &= \sigma(0.45) = 0.61\\
-  z_4 &= 0.7(0.52) + 0.6(0.53) = 0.68, & \hat y_2 &= \sigma(0.68) = 0.66
-  \end{aligned} \]
-  \[ L_1 = \tfrac12(0.61 - 0.4)^2 = 0.022,\quad L_2 = \tfrac12(0.66 - 0.6)^2 = 0.002,\quad L_{total} = 0.024 \]</div>
+  <div class="prob"><span class="ptitle">문제 (p.10 – 11)</span>입력 2개 → 은닉 2개 → 출력 2개, 활성화 = 시그모이드, 편향 없음. 입력 \(x = (0.1,\ 0.2)\), 정답 \(y = (0.4,\ 0.6)\). 가중치는 그림과 같아요. 출력 \(\hat y\)와 손실 \(L_{total} = \sum\tfrac12(\hat y - y)^2\)을 구하세요.</div>
+  <figure class="fig" data-fig="fwdnet"><figcaption>p.10 그림 다시 그리기 (빨간 숫자는 풀이로 구한 값). 각 노드 \(z|h\): \(z\) = 들어온 가중합, \(h = \sigma(z)\) = 활성화 출력.</figcaption></figure>
+  <div class="sol"><span class="ptitle">풀이</span>
+    <b>① 은닉층</b>
+    \[ z_1 = W_1x_1 + W_2x_2 = 0.3\times0.1 + 0.25\times0.2 = 0.08,\qquad h_1 = \sigma(0.08) = \frac{1}{1 + e^{-0.08}} = \frac{1}{1.923} = 0.52 \]
+    \[ z_2 = W_3x_1 + W_4x_2 = 0.4\times0.1 + 0.35\times0.2 = 0.11,\qquad h_2 = \sigma(0.11) = 0.53 \]
+    <b>② 출력층</b>
+    \[ z_3 = W_5h_1 + W_6h_2 = 0.45\times0.52 + 0.4\times0.53 = 0.45,\qquad \hat y_1 = \sigma(0.45) = 0.61 \]
+    \[ z_4 = W_7h_1 + W_8h_2 = 0.7\times0.52 + 0.6\times0.53 = 0.68,\qquad \hat y_2 = \sigma(0.68) = 0.66 \]
+    <b>③ 손실</b>
+    \[ L(y_1, \hat y_1) = \tfrac12(0.61 - 0.4)^2 = 0.022,\quad L(y_2, \hat y_2) = \tfrac12(0.66 - 0.6)^2 = 0.002,\quad L_{total} = 0.024 \]</div>
 </section>
 
 <section class="card" id="backprop" data-toc="역전파 손계산">
   <h2>BackPropagation <span class="ko">연쇄 법칙으로 거꾸로</span></h2>
   <span class="slide-ref">p.12</span>
-  <div class="eq">\[ W_5' = W_5 - \alpha\frac{\partial L_{total}}{\partial W_5}, \qquad \frac{\partial L_{total}}{\partial W_5} = \frac{\partial L_{total}}{\partial\hat y_1}\times\frac{\partial\hat y_1}{\partial z_3}\times\frac{\partial z_3}{\partial W_5} \]
-  \[ = \underbrace{(\hat y_1 - y_1)}_{0.21}\times\underbrace{\hat y_1(1-\hat y_1)}_{0.24}\times\underbrace{h_1}_{0.52} = 0.026 \]</div>
-  <p>슬라이드는 \(\alpha\)를 주지 않았어요. 예를 들어 \(\alpha = 0.5\)면 \(W_5' = 0.45 - 0.5\times0.026 = 0.437\).</p>
-  <div class="note"><span class="hand">은닉층 가중치는?</span>\(W_1\)은 \(h_1\)을 거쳐 <b>두 출력 모두</b>에 영향 → 두 경로의 오차를 더해요: \(\frac{\partial L}{\partial W_1} = (\delta_3W_5 + \delta_4W_7)\,h_1(1-h_1)\,x_1\), \(\delta_3 = (\hat y_1 - y_1)\hat y_1(1-\hat y_1)\). 위젯에서 8개 기울기를 모두 확인하고, "업데이트 적용"을 눌러 손실이 줄어드는 걸 보세요.</div>
+  <div class="prob"><span class="ptitle">문제 (p.12)</span>순전파 결과를 이용해 \(\partial L_{total}/\partial W_5\)를 구하고, 경사 하강 \(W_5' = W_5 - \alpha\,\partial L_{total}/\partial W_5\)로 업데이트하세요.</div>
+  <figure class="fig" data-fig="fwdnet" data-back="1"><figcaption>\(W_5\)(주황)는 \(h_1\) → \(z_3\) → \(\hat y_1\) → \(L\) 경로 하나로만 손실에 영향을 줘요.</figcaption></figure>
+  <div class="sol"><span class="ptitle">풀이: 연쇄 법칙 (chain rule)</span>
+    \(W_5\)가 \(L\)에 영향을 주는 경로: \(W_5 \to z_3 \to \hat y_1 \to L_{total}\). 그래서 세 조각을 곱해요:
+    \[ \frac{\partial L_{total}}{\partial W_5} = \frac{\partial L_{total}}{\partial\hat y_1}\times\frac{\partial\hat y_1}{\partial z_3}\times\frac{\partial z_3}{\partial W_5} \]
+    <div class="tbl-wrap"><table class="t"><thead><tr><th>조각</th><th>식</th><th class="num">값</th></tr></thead><tbody>
+      <tr><td>\(\partial L_{total}/\partial\hat y_1\)</td><td>\(L_{total} = \tfrac12(y_1 - \hat y_1)^2 + \tfrac12(y_2 - \hat y_2)^2\)를 \(\hat y_1\)로 미분: \(2\times\tfrac12(y_1 - \hat y_1)\times(-1) = \hat y_1 - y_1 = 0.61 - 0.4\)</td><td class="num">0.21</td></tr>
+      <tr><td>\(\partial\hat y_1/\partial z_3\)</td><td>시그모이드 미분 \(\hat y_1(1 - \hat y_1) = 0.61\times0.39\)</td><td class="num">0.24</td></tr>
+      <tr><td>\(\partial z_3/\partial W_5\)</td><td>\(z_3 = W_5h_1 + W_6h_2\) 이니 \(h_1\)</td><td class="num">0.52</td></tr>
+    </tbody></table></div>
+    \[ \frac{\partial L_{total}}{\partial W_5} = 0.21\times0.24\times0.52 = 0.026 \]
+    슬라이드는 \(\alpha\)를 주지 않았어요. 예를 들어 \(\alpha = 0.5\)면 \(W_5' = 0.45 - 0.5\times0.026 = 0.437\). 기울기가 양수 = \(W_5\)를 키우면 손실이 커진다는 뜻이라 줄여요(\(\hat y_1 = 0.61\)이 정답 0.4 보다 크니까 맞는 방향).</div>
+  <div class="note"><span class="hand">은닉층 가중치는?</span>\(W_1\)은 \(h_1\)을 거쳐 <b>두 출력 모두</b>에 영향 → 두 경로의 기울기를 더해요: \(\frac{\partial L}{\partial W_1} = (\delta_3W_5 + \delta_4W_7)\,h_1(1-h_1)\,x_1\), 여기서 \(\delta_3 = (\hat y_1 - y_1)\hat y_1(1-\hat y_1)\), \(\delta_4 = (\hat y_2 - y_2)\hat y_2(1-\hat y_2)\). 아래 위젯에서 8개 기울기를 모두 확인하고, "업데이트 적용"을 눌러 손실이 줄어드는 걸 보세요.</div>
   <div data-widget="backprop"></div>
 </section>
 
@@ -105,44 +130,45 @@
 <section class="card" id="cnn" data-toc="CNN이 필요한 이유">
   <h2>Convolutional Neural Network <span class="ko">이미지는 펴면 공간 정보가 사라진다</span></h2>
   <span class="slide-ref">p.13 – 14</span>
-  <p>합성곱 층이 주로 쌓인 네트워크. 이미지를 MLP에 넣으려고 한 줄 벡터로 펴면 "위아래로 이웃한 픽셀"이라는 <b>공간 정보</b>가 보존되기 어려워요. 12장에서 아타리 화면을 입력으로 받을 때 쓰여요.</p>
+  <p>CNN: 주로 <b>합성곱 층(convolutional layer)</b>으로 이루어진 네트워크. 합성곱 층은 주로 <b>이미지</b> 데이터 처리에 써요.</p>
+  <p><b>p.14 그림</b>: 'Y' 모양 이미지 두 장(조금 다른 위치)을 MLP 에 넣으려고 한 줄 벡터로 펴면, 검은 칸들이 줄 위에서 전혀 다른 자리에 흩어져요. "위아래로 이웃한 픽셀"이라는 <b>공간 정보(spatial information)</b>를 지키기 어렵다 → 이미지를 2D 그대로 다루는 합성곱. (12장 Atari 화면 입력에 쓰여요)</p>
 </section>
 
 <section class="card" id="conv" data-toc="합성곱 연산 + 실습">
   <h2>Convolution Operation <span class="ko">커널을 밀면서 가중합</span></h2>
-  <span class="slide-ref">p.15 – 19</span>
-  <p>커널(= 필터 = 가중치 행렬)이 입력 위를 가로·세로로 이동하며, 각 위치에서 겹친 영역의 <b>원소별 곱의 합</b>을 하나 출력해요.</p>
-  <div class="cols">
-    <div class="box"><h4>입력 5×5</h4><pre class="code" style="margin:0">1 2 3 4 5
-2 1 0 1 2
-3 0 1 1 0
-1 4 1 1 2
-2 1 1 0 0</pre></div>
-    <div class="box"><h4>커널 3×3</h4><pre class="code" style="margin:0">1 0 1
-1 0 1
-0 1 0</pre></div>
-    <div class="box"><h4>출력 3×3</h4><pre class="code" style="margin:0"> 6  9 11
-10  4  4
- 7  7  4</pre></div>
-  </div>
-  <p>왼쪽 위: \(1\cdot1 + 3\cdot1 + 2\cdot1 + 0\cdot1 + 0\cdot1 = 6\). 오른쪽으로 한 칸: \(2+4+1+1+1 = 9\). (슬라이드는 6, 9, 11, 10까지 보여 줘요.)</p>
-  <ul><li><b>Padding</b>: 가장자리에 새 값(보통 0)을 덧대고 똑같이 계산 → 출력 크기 유지·가장자리 정보 보존</li><li><b>Stride</b>: 커널이 한 번에 움직이는 칸 수</li></ul>
-  <div class="eq">\[ \text{출력 크기} = \Big\lfloor\frac{n + 2p - k}{s}\Big\rfloor + 1 \qquad (5 + 0 - 3)/1 + 1 = 3,\quad (5 + 2 - 3)/2 + 1 = 3 \]</div>
+  <span class="slide-ref">p.15 – 18</span>
+  <p>커널(Kernel = Filter = 가중치 행렬)이 입력 위를 가로·세로로 이동하며, 각 위치에서 겹친 <b>정사각형 영역의 가중합</b>(원소별 곱의 합)을 하나씩 출력해요.</p>
+  <div class="prob"><span class="ptitle">문제 (p.15 – 18)</span>아래 5×5 입력에 3×3 커널을 stride 1, padding 없이 적용한 3×3 출력을 모두 구하세요. (슬라이드는 6, 9, 11, 10 까지 보여 줘요.)</div>
+  <figure class="fig" data-fig="convgrid" data-r="0" data-c="0" data-upto="0"><figcaption>p.15: 첫 위치. 노란 3×3 과 커널을 겹쳐 곱해 더하면 \(1\cdot1 + 2\cdot0 + 3\cdot1 + 2\cdot1 + 1\cdot0 + 0\cdot1 + 3\cdot0 + 0\cdot1 + 1\cdot0 = 6\).</figcaption></figure>
+  <figure class="fig" data-fig="convgrid" data-r="0" data-c="1" data-upto="1"><figcaption>p.16: 오른쪽으로 한 칸 → \(2 + 4 + 1 + 1 + 1 = 9\).</figcaption></figure>
+  <figure class="fig" data-fig="convgrid" data-r="1" data-c="0" data-upto="3"><figcaption>p.17 – 18: 끝까지 가면 한 줄 내려가서 다시 왼쪽부터 → 11, 그리고 10.</figcaption></figure>
+  <div class="sol"><span class="ptitle">풀이: 9칸 전부</span>커널에서 1 인 자리는 (윗줄 왼쪽·오른쪽, 가운데줄 왼쪽·오른쪽, 아랫줄 가운데) 다섯 곳뿐이라, 겹친 영역에서 그 다섯 값만 더하면 돼요.
+    <div data-fig="convtable"></div>
+    → 출력 \(\begin{bmatrix}6&9&11\\10&4&4\\7&7&4\end{bmatrix}\)</div>
+  <figure class="fig" data-fig="convgrid" data-r="2" data-c="2" data-upto="8"><figcaption>마지막 위치 (3,3) 까지 채운 출력.</figcaption></figure>
   <div data-widget="conv"></div>
 </section>
 
-<section class="card" id="channels" data-toc="3D 입력(채널) · 풀링">
-  <h2>3D Inputs &amp; Pooling <span class="ko">RGB 채널, 맥스 풀링</span></h2>
+<section class="card" id="padstride" data-toc="Padding · Stride">
+  <h2>Padding &amp; Stride</h2>
+  <span class="slide-ref">p.19</span>
+  <ul><li><b>Padding</b>: 입력 가장자리를 새 값(보통 0)으로 덧대고 똑같이 계산 → 출력 크기 유지, 가장자리 정보 보존</li><li><b>Stride</b>: 커널이 한 번에 움직이는 칸 수</li></ul>
+  <figure class="fig" data-fig="padstride"><figcaption>p.19 그림 다시 그리기: 왼쪽 zero-padding(회색 = 덧댄 0), 오른쪽 stride = 2 (커널이 두 칸씩 이동).</figcaption></figure>
+  <div class="eq">\[ \text{출력 크기} = \Big\lfloor\frac{n + 2p - k}{s}\Big\rfloor + 1 \qquad (n = \text{입력},\ p = \text{패딩},\ k = \text{커널},\ s = \text{stride}) \]</div>
+  <div class="sol"><span class="ptitle">예제 입력(5×5, 커널 3×3)에 적용</span>
+    padding 0, stride 1: \((5 - 3)/1 + 1 = 3\) → 3×3 (위 예제)<br>
+    padding 1, stride 1: \((5 + 2 - 3)/1 + 1 = 5\) → 5×5 (입력과 같은 크기)<br>
+    padding 0, stride 2: \((5 - 3)/2 + 1 = 2\) → 2×2 = 위 출력의 (1,1), (1,3), (3,1), (3,3) 자리 \(\begin{bmatrix}6&11\\7&4\end{bmatrix}\)</div>
+</section>
+
+<section class="card" id="channels" data-toc="3D 입력(채널) · 풀링 · AlexNet">
+  <h2>3D Inputs, Pooling, AlexNet <span class="ko">RGB 채널, 맥스 풀링</span></h2>
   <span class="slide-ref">p.20 – 22</span>
-  <p><b>채널</b>: RGB 이미지는 2D 신호가 3장(채널). 커널도 채널 수만큼(예: 3×2×2) 두고, 채널별 합성곱 결과를 <b>더해서</b> 출력 한 장을 만들어요. 슬라이드 예: 채널별 2×2 결과 \(\begin{bmatrix}1&3\\0&5\end{bmatrix} + \begin{bmatrix}6&6\\4&2\end{bmatrix} + \begin{bmatrix}1&0\\0&1\end{bmatrix} = \begin{bmatrix}8&9\\4&8\end{bmatrix}\) (1×2×2).</p>
-  <p><b>Max pooling</b>: 각 영역의 최댓값만 남겨 ① 다운샘플링 ② 작은 이동에 거의 불변. 예) 4×4 → 2×2:</p>
-  <div class="cols"><div class="box"><pre class="code" style="margin:0">5 2 | 3 4
-2 1 | 0 1
-----+----
-3 7 | 9 5
-1 4 | 1 8</pre></div><div class="box"><pre class="code" style="margin:0">5 4
-7 9</pre></div></div>
-  <p>AlexNet: 합성곱 + 풀링을 여러 번 쌓고 마지막에 완전연결층으로 분류하는 대표 구조.</p>
+  <p><b>3D 입력 (p.20)</b>: RGB 이미지는 2D 신호 3장(채널). 커널도 채널 수만큼(3×2×2) 두고, <b>채널별로 합성곱한 결과를 더해서</b> 출력 한 장(1×2×2)을 만들어요.</p>
+  <figure class="fig" data-fig="channels"><figcaption>p.20 그림 다시 그리기. 예) 첫 채널 왼쪽 위: \(1\cdot1 + 2\cdot0 + 0\cdot0 + 0\cdot1 = 1\), 둘째 채널: \(1 + 2 + 3 + 0 = 6\), 셋째 채널: \(0 + 0 + 0 + 1\cdot1 = 1\) → 합 8.</figcaption></figure>
+  <p><b>Max pooling (p.21)</b>: 각 국소 영역의 최댓값만 남겨서 ① 크기를 줄이고(downsampling) ② 작은 이동에 거의 영향받지 않게(approximately invariant to small translations) 해요.</p>
+  <figure class="fig" data-fig="pool"><figcaption>p.21 그림: 2×2 영역마다 최댓값 → max(5,2,2,1) = 5, max(3,4,0,1) = 4, max(3,7,1,4) = 7, max(9,5,1,8) = 9.</figcaption></figure>
+  <p><b>AlexNet (p.22)</b>: 224×224×3 이미지 → Conv 11×11 (stride 4) → MaxPool → Conv 5×5 → MaxPool → Conv 3×3 ×3 → MaxPool + FC → FC 4096 → FC 4096 → 1000 개 클래스 Softmax. "합성곱 + 풀링을 쌓고 마지막에 완전연결층으로 분류"하는 대표 구조.</p>
 </section>
 
 <section class="card tint" id="quiz11" data-toc="셀프 체크 퀴즈">

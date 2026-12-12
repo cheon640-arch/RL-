@@ -139,6 +139,44 @@
       (next ? `<a class="pill" href="${next.file}">${next.id}. ${next.title} →</a>` : `<a class="pill" href="index.html">홈으로 →</a>`);
   }
 
+
+  // 로컬 전용: slides/chXX/pNN.jpg 가 있으면 섹션마다 원본 슬라이드 썸네일 (공개 사이트엔 이미지가 없어 자동으로 숨김)
+  function slideStrips(chId) {
+    if (!chId) return;
+    const refs = [...document.querySelectorAll('.slide-ref')];
+    if (!refs.length) return;
+    const src = n => `slides/ch${chId}/p${String(n).padStart(2, '0')}.jpg`;
+    const probe = new Image();
+    probe.onload = () => {
+      refs.forEach(ref => {
+        const nums = [];
+        (ref.textContent.match(/\d+(\s*[–-]\s*\d+)?/g) || []).forEach(m => {
+          const [a, b] = m.split(/[–-]/).map(x => parseInt(x, 10));
+          for (let k = a; k <= (b || a) && nums.length < 12; k++) if (!nums.includes(k)) nums.push(k);
+        });
+        if (!nums.length) return;
+        const box = document.createElement('details');
+        box.className = 'slide-strip';
+        box.open = true;
+        box.innerHTML = `<summary>원본 슬라이드 ${nums.length}장 (로컬 전용)</summary><div class="ss-row">` +
+          nums.map(n => `<figure><img loading="lazy" src="${src(n)}" alt="p.${n}" onerror="this.parentNode.remove()"><figcaption>p.${n}</figcaption></figure>`).join('') + '</div>';
+        ref.after(box);
+      });
+      document.addEventListener('click', e => {
+        const img = e.target.closest('.slide-strip img');
+        if (img) {
+          const lb = document.createElement('div');
+          lb.className = 'ss-lightbox';
+          lb.innerHTML = `<img src="${img.src}" alt="">`;
+          lb.onclick = () => lb.remove();
+          document.body.appendChild(lb);
+        }
+      });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.ss-lightbox').forEach(x => x.remove()); });
+    };
+    probe.src = src(1);
+  }
+
   function renderMath(el) {
     if (window.renderMathInElement) {
       renderMathInElement(el || document.body, {
@@ -169,7 +207,7 @@
     if (act && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = act.offsetLeft - (bar.clientWidth - act.offsetWidth) / 2;
     document.body.insertAdjacentHTML('beforeend', footer());
     placeStickers(document);
-    if (chId) { buildToc(chId); if (CHAPTERS.some(c => c.id === chId)) chapterNav(chId); }
+    if (chId) { buildToc(chId); if (CHAPTERS.some(c => c.id === chId)) chapterNav(chId); slideStrips(chId); }
     renderMath();
   });
 })();

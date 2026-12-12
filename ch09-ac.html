@@ -8,10 +8,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,400..700,0..100,0..1&family=Gaegu:wght@400;700&family=Geist:wght@400;500&family=Gowun+Dodum&family=JetBrains+Mono&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
-<link rel="stylesheet" href="assets/style.css?v=2">
+<link rel="stylesheet" href="assets/style.css?v=4">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
-<script defer src="assets/app.js"></script>
+<script defer src="assets/app.js?v=2"></script>
+<script defer src="assets/figs.js?v=2"></script>
 <script defer src="assets/widgets.js"></script>
 <script defer src="assets/widgets2.js?v=4"></script>
 <script defer src="assets/anim.js"></script>
@@ -38,42 +39,73 @@
 <section class="card tint" id="types" data-toc="Actor와 Critic">
   <h2>Actor-Critic <span class="ko">정책과 가치를 둘 다 명시적으로</span></h2>
   <span class="slide-ref">p.2 – 4</span>
+  <div class="tbl-wrap"><table class="t">
+    <thead><tr><th>[Remind] Types of RL agents</th><th>명시적으로 배우는 것</th><th>없는 것</th></tr></thead>
+    <tbody>
+      <tr><td>Value-based (04~06장)</td><td>가치함수</td><td>정책 (Implicit: Q 에서 greedy 로 계산)</td></tr>
+      <tr><td>Policy-based (08장)</td><td>정책</td><td>가치함수</td></tr>
+      <tr><td><b>Actor-critic (이 장)</b></td><td><b>정책 + 가치함수</b></td><td>−</td></tr>
+    </tbody>
+  </table></div>
+  <p><b>[Remind] REINFORCE with baseline (p.3)</b>: \(G \leftarrow \sum_{k=t+1}^{T}\gamma^{k-t-1}R_k\), \(\delta \leftarrow G - V(S_t)\), \(V(S_t) \leftarrow V(S_t) + \beta\delta\), \(\theta \leftarrow \theta + \alpha\gamma^t\delta\nabla_\theta\log\pi_\theta(A_t|S_t)\). 가치함수 \(V\)가 있긴 하지만 실제 리턴 \(G\)(MC)와 비교하는 <b>기준선</b>일 뿐이에요.</p>
+  <p>Actor-critic 은 여기서 한 걸음 더 가요 (p.4):</p>
   <div class="cols">
-    <div class="box"><h4>Critic (비평가)</h4><p>가치함수 \(V\) (가중치)를 <b>부트스트래핑</b>(TD)으로 학습. "방금 행동, 생각보다 좋았어/나빴어"를 \(\delta\)로 알려 줌.</p></div>
-    <div class="box"><h4>Actor (배우)</h4><p>정책 \(\pi_\theta\)를 critic이 제안한 방향으로 업데이트.</p></div>
+    <div class="box"><h4>Critic (비평가)</h4><p>가치함수(가중치)를 <b>부트스트래핑</b>(TD)으로 학습. 행동 하나가 끝날 때마다 "방금 건 생각보다 좋았어/나빴어"를 \(\delta\)로 알려 줌.</p></div>
+    <div class="box"><h4>Actor (배우)</h4><p>정책 \(\pi_\theta\)를 <b>critic 이 제안한 방향</b>으로 업데이트.</p></div>
   </div>
-  <p>복습 — REINFORCE with baseline: \(\delta \leftarrow G - V(S_t)\). 여기서 \(V\)는 baseline일 뿐 <b>부트스트래핑은 안 함</b>(여전히 MC). 그래서 "actor-critic"이라 부르지 않아요.</p>
+  <figure class="fig" data-fig="acloop"><figcaption>Actor 는 행동을 고르고, Critic 은 환경이 돌려준 R, S′ 와 자기 V 로 δ 를 계산해 Actor 에게 "점수"를 줘요. 08장 baseline 버전의 \(G - V(S)\)가 여기선 \(R + \gamma V(S') - V(S)\)로 바뀐 것 — 에피소드 끝까지 안 기다려요.</figcaption></figure>
+  <div class="note"><span class="hand">"bootstrapping"이 핵심 단어</span>REINFORCE with baseline 도 \(V\)를 쓰지만 부트스트래핑을 안 해서 actor-critic 이라 부르지 않아요. Critic 은 <b>자기 추정치 \(V(S')\)로 자기를 업데이트</b>(06장 TD)할 때만 critic 이에요.</div>
 </section>
 
-<section class="card" id="pgt" data-toc="정책 경사 정리">
+<section class="card" id="pgt" data-toc="정책 경사 정리 (증명 한 줄씩)">
   <h2>Policy Gradient Theorem <span class="ko">\(G_t\)를 \(q_\pi\)로 바꾸기</span></h2>
   <span class="slide-ref">p.5</span>
+  <div class="label thm"><span class="tag">Theorem</span> 미분 가능한 모든 정책 \(\pi_\theta(s,a)\)에 대해 정책 경사는 \[ \nabla_\theta J(\theta) \propto \E_\pi\big[q_\pi(s,a)\,\nabla_\theta\log\pi(a|s)\big] \]</div>
+  <h4>증명: 08장 결과에서 출발해 한 줄씩</h4>
   <div class="eq">\[ \begin{aligned}
-  \nabla_\theta J(\theta) &= \E_{\tau\sim\pi_\theta}\Big[\sum_{t=0}^{T-1}\gamma^t G_t\nabla_\theta\log\pi_\theta(A_t|S_t)\Big]
-  = \sum_{t}\gamma^t\E\big[\nabla_\theta\log\pi_\theta(A_t|S_t)\,\underbrace{\E[G_t\mid S_t,A_t]}_{q_{\pi_\theta}(S_t,A_t)}\big]\\
-  &= \sum_t\gamma^t\sum_s P(S_t=s)\sum_a\pi_\theta(a|s)\,q_{\pi_\theta}(s,a)\nabla_\theta\log\pi_\theta(a|s)
-  = \sum_s\eta(s)\sum_a\pi_\theta(a|s)\,q_{\pi_\theta}(s,a)\nabla_\theta\log\pi_\theta(a|s)\\
-  &= Z\,\E_{S\sim d_\pi,\,A\sim\pi_\theta(\cdot|S)}\big[q_{\pi_\theta}(S,A)\nabla_\theta\log\pi_\theta(A|S)\big]
+  \nabla_\theta J(\theta) &= \E_{\tau\sim\pi_\theta}\Big[\sum_{t=0}^{T-1}\gamma^tG_t\nabla_\theta\log\pi_\theta(A_t|S_t)\Big] &&\text{(0) 08장 REINFORCE 식}\\
+  &= \sum_{t=0}^{T-1}\gamma^t\,\E_{\tau\sim\pi_\theta}\big[G_t\nabla_\theta\log\pi_\theta(A_t|S_t)\big] &&\text{(1) 합과 기댓값 순서 바꾸기}\\
+  &= \sum_{t=0}^{T-1}\gamma^t\,\E_{\tau\sim\pi_\theta}\Big[\E\big[G_t\nabla_\theta\log\pi_\theta(A_t|S_t)\,\big|\,S_t,A_t\big]\Big] &&\text{(2) 반복 기댓값: } \E[X] = \E[\E[X|Y]]\\
+  &= \sum_{t=0}^{T-1}\gamma^t\,\E_{\tau\sim\pi_\theta}\Big[\nabla_\theta\log\pi_\theta(A_t|S_t)\,\E\big[G_t\,\big|\,S_t,A_t\big]\Big] &&\text{(3) } S_t,A_t \text{ 가 주어지면 } \nabla\log\pi \text{ 는 상수 → 밖으로}\\
+  &= \sum_{t=0}^{T-1}\gamma^t\,\E_{\tau\sim\pi_\theta}\big[q_{\pi_\theta}(S_t,A_t)\nabla_\theta\log\pi_\theta(A_t|S_t)\big] &&\text{(4) 행동가치의 정의: } q_\pi(s,a) = \E[G_t|S_t{=}s,A_t{=}a]\\
+  &= \sum_{t=0}^{T-1}\gamma^t\sum_s P(S_t{=}s)\sum_a\pi_\theta(a|s)\,q_{\pi_\theta}(s,a)\nabla_\theta\log\pi_\theta(a|s) &&\text{(5) 기댓값을 확률 × 값의 합으로 풀기}\\
+  &= \sum_s\underbrace{\sum_{t=0}^{T-1}\gamma^tP(S_t{=}s)}_{\eta(s)}\sum_a\pi_\theta(a|s)\,q_{\pi_\theta}(s,a)\nabla_\theta\log\pi_\theta(a|s) &&\text{(6) } t \text{ 에 관한 것만 모으기}\\
+  &= Z\sum_s\frac{\eta(s)}{Z}\sum_a\pi_\theta(a|s)\,q_{\pi_\theta}(s,a)\nabla_\theta\log\pi_\theta(a|s) &&\text{(7) } Z = \textstyle\sum_{s'}\eta(s') \text{ 로 곱하고 나누기}\\
+  &= Z\,\E_{S\sim d^\pi,\,A\sim\pi_\theta(\cdot|S)}\big[q_{\pi_\theta}(S,A)\nabla_\theta\log\pi_\theta(A|S)\big] &&\text{(8) } d^\pi(s) = \eta(s)/Z \text{ 는 합이 1 인 분포}
   \end{aligned} \]</div>
-  <p>\(\eta(s) = \sum_t\gamma^tP(S_t = s)\) (할인된 방문 횟수), \(Z = \sum_{s'}\eta(s')\), \(d_\pi(s) = \eta(s)/Z\).</p>
-  <div class="label thm"><span class="tag">Theorem</span> 미분 가능한 모든 정책 \(\pi_\theta\)에 대해 \[ \nabla_\theta J(\theta) \propto \E_\pi\big[q_\pi(s,a)\,\nabla_\theta\log\pi_\theta(a|s)\big] \]</div>
-  <div class="note"><span class="hand">왜 중요?</span>\(G_t\)(한 번의 샘플, 분산 큼) 대신 그 기댓값 \(q_\pi\)를 써도 된다는 뜻 → \(q_\pi\)를 critic으로 추정하면 끝날 때까지 기다릴 필요가 없어요.</div>
+  <div class="tbl-wrap"><table class="t">
+    <thead><tr><th>기호</th><th>뜻</th></tr></thead>
+    <tbody>
+      <tr><td>\(\eta(s) = \sum_t\gamma^tP(S_t = s)\)</td><td>에피소드 동안 상태 \(s\)에 머무는 (할인된) 기대 횟수</td></tr>
+      <tr><td>\(Z = \sum_{s'}\eta(s')\)</td><td>그 합. 상수(양수)라서 기울기 <b>방향</b>에는 영향 없음 → 그래서 "=" 대신 "∝"</td></tr>
+      <tr><td>\(d^\pi(s) = \eta(s)/Z\)</td><td>정규화한 <b>상태 방문 분포</b>: 정책대로 다닐 때 상태 \(s\)에 있을 비율</td></tr>
+    </tbody>
+  </table></div>
+  <div class="note"><span class="hand">왜 중요한가</span>(4)번 줄이 핵심: 한 번 굴려 본 샘플 \(G_t\)(분산 큼) 대신 <b>그 평균 \(q_\pi(S_t,A_t)\)</b>를 써도 된다. 그러면 \(q_\pi\)(또는 \(v_\pi\))를 따로 추정하는 <b>critic</b>을 두면 되고, 에피소드 끝까지 기다릴 필요가 없어져요.</div>
 </section>
 
 <section class="card" id="variants" data-toc="정책 경사 변형들">
-  <h2>Variants of Policy Gradient <span class="ko">무엇을 곱하느냐만 다름</span></h2>
+  <h2>Variants of Policy Gradient Algorithms <span class="ko">무엇을 곱하느냐만 다름</span></h2>
   <span class="slide-ref">p.6</span>
+  <div class="eq">\[ \begin{aligned}
+  \nabla_\theta J(\theta) &= \E_{\pi_\theta}\Big[\sum_{t=0}^{T-1}\gamma^t\nabla_\theta\log\pi_\theta(a|s)\,G_t\Big] &&: \text{REINFORCE}\\
+  &\propto \E_{\pi_\theta}\big[\nabla_\theta\log\pi_\theta(a|s)\,q_{\pi_\theta}(s,a)\big] &&: \text{Q actor-critic}\\
+  &\propto \E_{\pi_\theta}\big[\nabla_\theta\log\pi_\theta(a|s)\,\big(q_{\pi_\theta}(s,a) - v_{\pi_\theta}(s)\big)\big] &&: \text{Advantage actor-critic}\\
+  &\propto \E_{\pi_\theta}\big[\nabla_\theta\log\pi_\theta(a|s)\,\delta\big] &&: \text{TD actor-critic}\ \ (\delta_t = R_{t+1} + \gamma v_{\pi_\theta}(S_{t+1}) - v_{\pi_\theta}(S_t))\\
+  &\propto \E_{\pi_\theta}\big[\nabla_\theta\log\pi_\theta(a|s)\,\big(G_t^\lambda - v_{\pi_\theta}(s)\big)\big] &&: \text{TD}(\lambda)\text{ actor-critic}
+  \end{aligned} \]</div>
   <div class="tbl-wrap"><table class="t">
-    <thead><tr><th>\(\nabla_\theta\log\pi_\theta(a|s)\) 에 곱하는 것</th><th>이름</th></tr></thead>
+    <thead><tr><th>곱하는 것 (= 행동이 얼마나 좋았나의 신호)</th><th>이름</th><th>critic 이 추정하는 것</th><th>성질</th></tr></thead>
     <tbody>
-      <tr><td>\(G_t\) (실제 리턴, ×\(\gamma^t\))</td><td>REINFORCE</td></tr>
-      <tr><td>\(q_{\pi_\theta}(s,a)\)</td><td>Q actor-critic</td></tr>
-      <tr><td>\(q_{\pi_\theta}(s,a) - v_{\pi_\theta}(s)\) = advantage \(A(s,a)\)</td><td>Advantage actor-critic</td></tr>
-      <tr><td>\(\delta_t = R_{t+1} + \gamma v_{\pi_\theta}(S_{t+1}) - v_{\pi_\theta}(S_t)\)</td><td>TD actor-critic</td></tr>
-      <tr><td>\(G_t^\lambda - v_{\pi_\theta}(s)\)</td><td>TD(λ) actor-critic</td></tr>
+      <tr><td>\(G_t\) 실제 리턴</td><td>REINFORCE</td><td>없음 (MC)</td><td>편향 없음, 분산 큼</td></tr>
+      <tr><td>\(q(s,a)\)</td><td>Q actor-critic</td><td>\(q_{\pi_\theta}\)</td><td>정리 그대로</td></tr>
+      <tr><td>\(q(s,a) - v(s)\) = <b>advantage</b></td><td>Advantage AC</td><td>\(q\)와 \(v\)</td><td>\(v(s)\) = baseline. "평균보다 얼마나 나은 행동인가"</td></tr>
+      <tr><td>\(\delta = R + \gamma v(S') - v(S)\)</td><td>TD AC</td><td>\(v\)만</td><td>\(\E[\delta|S,A] = q - v\): advantage 의 샘플. 가장 흔함</td></tr>
+      <tr><td>\(G^\lambda_t - v(s)\)</td><td>TD(λ) AC</td><td>\(v\)</td><td>λ 로 MC↔TD 사이 조절</td></tr>
     </tbody>
   </table></div>
-  <p>Critic은 정책 평가(04~06장)로 \(q_{\pi_\theta}\) 또는 \(v_{\pi_\theta}\)를 추정해요. TD 오차는 advantage의 샘플이에요: \(\E[\delta_t \mid S_t, A_t] = q_\pi(S_t,A_t) - v_\pi(S_t)\).</p>
+  <p>Critic 은 <b>정책 평가</b>(04~06장, 10장)로 \(q_{\pi_\theta}(s,a)\) 또는 \(v_{\pi_\theta}(s)\)를 추정해요.</p>
+  <p class="hint">왜 δ 가 advantage 의 샘플? \(\E[R_{t+1} + \gamma v_\pi(S_{t+1}) \mid S_t = s, A_t = a] = q_\pi(s,a)\) (벨만 식)이라 \(\E[\delta_t|s,a] = q_\pi(s,a) - v_\pi(s)\). 그래서 critic 은 \(v\) 하나만 배워도 돼요.</p>
 </section>
 
 <section class="card" id="one-step" data-toc="One-step Actor-Critic">
@@ -82,24 +114,47 @@
 <pre class="code"><span class="k">for</span> each episode:
   I ← 1
   <span class="k">for</span> each time step:
-    A ~ π(·|S, θ);  take A, observe S′, R
-    δ ← R + γV(S′) − V(S)                 <span class="c"># Critic: TD 오차 (종료면 V(S′)=0)</span>
-    θ ← θ + α I δ ∇_θ log π_θ(A|S)        <span class="c"># Actor</span>
+    A ~ π(·|S, θ);  take action A, observe S′, R
+    δ ← R + γV(S′) − V(S)                 <span class="c"># Critic − V(S): TD 오차 (S′ 가 종료면 V(S′) = 0)</span>
+    θ ← θ + α I δ ∇_θ log π_θ(A|S)        <span class="c"># Actor − π_θ(A|S)</span>
     V(S) ← V(S) + β δ                    <span class="c"># Critic 업데이트</span>
-    I ← γ I;  S ← S′</pre>
-  <ul><li>\(I = \gamma^t\): REINFORCE의 \(\gamma^t\)와 같은 역할.</li><li>REINFORCE with baseline의 \(G - V(S)\)를 \(R + \gamma V(S') - V(S)\)로 바꾼 것 = 부트스트래핑 → 분산 ↓, 편향 생김, 온라인 가능.</li></ul>
-  <h4>손계산: 08장 3×3 예제를 actor-critic으로 (α=0.1, β=0.5, γ=1, V=0에서 시작)</h4>
+    I ← γ I                              <span class="c"># I = γ^t</span>
+    S ← S′</pre>
   <div class="tbl-wrap"><table class="t">
-    <thead><tr><th>에피소드 1 스텝</th><th>δ = R + V(S′) − V(S)</th><th>업데이트</th></tr></thead>
+    <thead><tr><th></th><th>REINFORCE with baseline (08장)</th><th>One-step actor-critic</th></tr></thead>
     <tbody>
-      <tr><td>1 →R 2 (R=−1)</td><td>−1 + 0 − 0 = −1</td><td>θ_R|1 = 0.1(−1)(0.75) = −0.075, 나머지 +0.025; V(1) = −0.5</td></tr>
-      <tr><td>2 →D 5</td><td>−1</td><td>θ_D|2 = −0.075; V(2) = −0.5</td></tr>
-      <tr><td>5 →L 4, 4 →D 7, 7 →R 8</td><td>−1 씩</td><td>각 상태 θ −0.075 / +0.025, V = −0.5</td></tr>
-      <tr><td>8 →R 9 (목표, R=0)</td><td>0 + 0 − 0 = 0</td><td>변화 없음</td></tr>
+      <tr><td>신호</td><td>\(\delta = G_t - V(S_t)\)</td><td>\(\delta = R + \gamma V(S') - V(S)\)</td></tr>
+      <tr><td>언제 업데이트</td><td>에피소드가 끝난 뒤</td><td><b>매 스텝 즉시</b> (온라인)</td></tr>
+      <tr><td>V 를 어떻게</td><td>MC (실제 G 쪽으로)</td><td>TD (부트스트래핑)</td></tr>
+      <tr><td>편향 / 분산</td><td>편향 없음 / 분산 큼</td><td>편향 있음(V 가 틀리면) / 분산 작음</td></tr>
+      <tr><td>\(\gamma^t\)</td><td>식에 \(\gamma^t\)</td><td>변수 \(I\)로 누적 (같은 역할)</td></tr>
     </tbody>
   </table></div>
-  <p>에피소드 1이 끝나면 V(1)=V(2)=V(5)=V(4)=V(7) = −0.5, V(8) = 0 (마지막 스텝 δ=0).</p>
-  <p>에피소드 2 (1→R 2→D 5→D 8→R 9): 1, 2에서는 \(\delta = -1 + (-0.5) - (-0.5) = -1\). 상태 5에서는 \(\delta = -1 + V(8) - V(5) = -1 + 0 + 0.5 = -0.5\) — 목표 쪽 D는 덜 벌받아요. 이웃 상태의 V 추정치만 보고 <b>그 자리에서</b> 고치는 게 핵심. 아래 위젯에서 방법을 바꿔 가며 REINFORCE·baseline과 비교해 보세요.</p>
+</section>
+
+<section class="card" id="ac-ex" data-toc="예: 3×3 격자를 actor-critic 으로">
+  <h2>Hand Calculation <span class="ko">08장 3×3 예제를 actor-critic 으로</span></h2>
+  <span class="slide-ref">p.7 (+ 08장 p.26)</span>
+  <div class="prob"><span class="ptitle">문제 (슬라이드에는 없는 연습 문제)</span>08장 최단 경로 예제(3×3, 시작 1, 목표 9, 매 스텝 −1·도착 스텝 0, \(\gamma = 1\), \(\alpha = 0.1\), 모든 θ = 0)를 <b>one-step actor-critic</b>(\(\beta = 0.5\), V 는 0 에서 시작)으로 풀어요. 에피소드 1: 1 →R 2 →D 5 →L 4 →D 7 →R 8 →R 9, 에피소드 2: 1 →R 2 →D 5 →D 8 →R 9. 각 스텝의 δ 와 θ, V 를 구하세요.</div>
+  <div class="sol"><span class="ptitle">풀이: 에피소드 1</span>
+    \(\gamma = 1\)이라 \(I = 1\) 유지. V 가 <b>스텝마다 바로 바뀐다</b>는 점에 주의.
+    <div class="tbl-wrap"><table class="t"><thead><tr><th>스텝</th><th>R</th><th>δ = R + V(S′) − V(S)</th><th>Actor (확률 0.25)</th><th>Critic</th></tr></thead><tbody>
+      <tr><td>1 →R 2</td><td>−1</td><td>−1 + 0 − 0 = −1</td><td>θ_R|1 = 0 + 0.1(−1)(0.75) = −0.075, 나머지 0.1(−1)(−0.25) = +0.025</td><td>V(1) = 0 + 0.5(−1) = −0.5</td></tr>
+      <tr><td>2 →D 5</td><td>−1</td><td>−1 + V(5) − V(2) = −1</td><td>θ_D|2 = −0.075, 나머지 +0.025</td><td>V(2) = −0.5</td></tr>
+      <tr><td>5 →L 4</td><td>−1</td><td>−1</td><td>θ_L|5 = −0.075, 나머지 +0.025</td><td>V(5) = −0.5</td></tr>
+      <tr><td>4 →D 7</td><td>−1</td><td>−1</td><td>θ_D|4 = −0.075, 나머지 +0.025</td><td>V(4) = −0.5</td></tr>
+      <tr><td>7 →R 8</td><td>−1</td><td>−1</td><td>θ_R|7 = −0.075, 나머지 +0.025</td><td>V(7) = −0.5</td></tr>
+      <tr><td>8 →R 9 (도착)</td><td>0</td><td>0 + 0 − 0 = 0</td><td>변화 없음</td><td>V(8) = 0</td></tr></tbody></table></div>
+    REINFORCE(θ_R|1 = −0.375)보다 업데이트가 훨씬 작아요: 신호가 −5 같은 누적 리턴이 아니라 한 스텝짜리 δ = −1 이라서.</div>
+  <div class="sol"><span class="ptitle">풀이: 에피소드 2</span>
+    에피소드 1 뒤 확률: \(\pi_{R|1} = \dfrac{e^{-0.075}}{e^{-0.075} + 3e^{0.025}} = 0.232\), 나머지 0.256. 상태 5 는 L 이 0.232, D·U·R 이 0.256.
+    <div class="tbl-wrap"><table class="t"><thead><tr><th>스텝</th><th>δ</th><th>Actor</th><th>Critic</th></tr></thead><tbody>
+      <tr><td>1 →R 2</td><td>−1 + V(2) − V(1) = −1 − 0.5 + 0.5 = <b>−1</b></td><td>θ_R|1 = −0.075 + 0.1(−1)(1 − 0.232) = −0.152, 나머지 0.025 + 0.1(−1)(−0.256) = 0.051</td><td>V(1) = −0.5 + 0.5(−1) = −1</td></tr>
+      <tr><td>2 →D 5</td><td>−1 + V(5) − V(2) = <b>−1</b></td><td>θ_D|2 = −0.152, 나머지 0.051</td><td>V(2) = −1</td></tr>
+      <tr><td>5 →D 8</td><td>−1 + <b>V(8)</b> − V(5) = −1 + 0 + 0.5 = <b>−0.5</b></td><td>θ_D|5 = 0.025 + 0.1(−0.5)(1 − 0.256) = −0.012, θ_L|5 = −0.075 + 0.1(−0.5)(−0.232) = −0.063, θ_U|5 = θ_R|5 = 0.025 + 0.1(−0.5)(−0.256) = 0.038</td><td>V(5) = −0.5 + 0.5(−0.5) = −0.75</td></tr>
+      <tr><td>8 →R 9</td><td>0 + 0 − 0 = 0</td><td>변화 없음</td><td>V(8) = 0</td></tr></tbody></table></div>
+  </div>
+  <div class="note"><span class="hand">읽을 것</span>상태 5 에서 D 로 가면 V = 0 인 상태 8(목표 바로 옆)에 도착해서 δ 가 −0.5 로 <b>덜 나빠요</b>. 에피소드가 끝나기 전에, 이웃 상태의 V 추정치만 보고 <b>그 자리에서</b> 판단하는 게 부트스트래핑이에요. 에피소드를 더 돌리면 V 가 정확해지면서 목표 쪽 행동이 점점 양(+)의 δ 를 받게 돼요.</div>
   <div data-widget="pggrid" data-mode="ac"></div>
 </section>
 
@@ -108,48 +163,89 @@
 <section class="card" id="discounted" data-toc="Continuing: 할인 목적함수">
   <h2>Policy Objective in Continuing Tasks <span class="ko">끝이 없다면?</span></h2>
   <span class="slide-ref">p.8 – 10</span>
-  <p>할인된 기대 리턴을 쓸 수도 있어요: \(J(\theta) = \E[\sum_{t=0}^\infty\gamma^tR_{t+1}]\).</p>
-  <div class="eq">\[ \nabla_\theta J(\theta) = \sum_{t=0}^{\infty}\gamma^t\E\big[q_{\pi_\theta}(S_t,A_t)\nabla_\theta\log\pi_\theta(A_t|S_t)\big] = \frac{1}{1-\gamma}\sum_s d_\gamma^\pi(s)\sum_a\pi_\theta(a|s)\,q_\pi(s,a)\nabla_\theta\log\pi_\theta(a|s) \]</div>
-  <p>\(d_\gamma^{\pi}(s) = (1-\gamma)\sum_{t=0}^\infty\gamma^tP(S_t = s)\): <b>할인된 상태 분포</b>.</p>
-  <div class="note"><span class="hand">한계</span>할인된 정책 경사는 진짜 목표(장기 평균 보상) 기울기의 <b>γ-편향 근사</b>예요. 그래서 continuing task에서는 average reward를 목적함수로 쓰기도 해요.</div>
+  <p><b>[Remind] p.8 – 9</b>: 에피소딕에서는 \(J(\theta) = \E_{\tau\sim\pi_\theta}[G(\tau)]\)이고 \(\nabla_\theta J \propto \E_\pi[q_\pi(s,a)\nabla_\theta\log\pi(a|s)]\). 그런데 <b>끝나지 않는(continuing)</b> 환경이면 \(T = \infty\)라 "에피소드 리턴"이 정의되지 않아요.</p>
+  <p><b>방법 1 (p.10)</b>: 할인된 기대 리턴을 목적함수로.</p>
+  <div class="eq">\[ J(\theta) = \E\Big[\sum_{t=0}^{\infty}\gamma^tR_{t+1}\Big],\qquad \nabla_\theta J(\theta) \propto \sum_s d_\gamma^\pi(s)\sum_{a\in\A}\nabla_\theta\pi_\theta(a|s)\,q_\pi(s,a) \]</div>
+  <h4>증명 (에피소딕 증명과 같은 흐름, \(T\) 대신 \(\infty\))</h4>
+  <div class="eq">\[ \begin{aligned}
+  \nabla_\theta J(\theta) &= \nabla_\theta\E\Big[\sum_{k=0}^\infty\gamma^kR_{k+1}\Big] = \sum_{k=0}^\infty\gamma^k\nabla_\theta\E[R_{k+1}] &&\text{보상마다 따로 미분}\\
+  &= \sum_{k=0}^\infty\gamma^k\E\Big[R_{k+1}\sum_{t=0}^{k}\nabla_\theta\log\pi_\theta(A_t|S_t)\Big] &&\text{08장 로그 미분 트릭 (보상 } R_{k+1}\text{ 까지의 궤적)}\\
+  &= \sum_{t=0}^\infty\E\Big[\nabla_\theta\log\pi_\theta(A_t|S_t)\sum_{k=t}^\infty\gamma^kR_{k+1}\Big] = \sum_{t=0}^\infty\gamma^t\E\big[G_t\nabla_\theta\log\pi_\theta(A_t|S_t)\big] &&\text{합 순서 바꾸기, } \textstyle\sum_{k\ge t}\gamma^kR_{k+1} = \gamma^tG_t\\
+  &= \sum_{t=0}^\infty\gamma^t\E\big[q_{\pi_\theta}(S_t,A_t)\nabla_\theta\log\pi_\theta(A_t|S_t)\big] &&\text{p.5 와 같은 반복 기댓값}\\
+  &= \sum_s\sum_{t=0}^\infty\gamma^tP(S_t{=}s)\sum_a\pi_\theta(a|s)\,q_{\pi_\theta}(s,a)\nabla_\theta\log\pi_\theta(a|s)\\
+  &= \frac{1}{1-\gamma}\sum_s d_\gamma^\pi(s)\sum_a\pi_\theta(a|s)\,q_{\pi_\theta}(s,a)\nabla_\theta\log\pi_\theta(a|s), \qquad d_\gamma^\pi(s) = (1-\gamma)\sum_{t=0}^\infty\gamma^tP(S_t{=}s)
+  \end{aligned} \]</div>
+  <p>\(d_\gamma^\pi\): <b>할인된 상태 분포</b>. \((1-\gamma)\)를 곱한 건 \(\sum_t\gamma^t = 1/(1-\gamma)\)라서 합을 1 로 맞추려는 것.</p>
+  <div class="label"><span class="tag">p.10 결론</span> The discounted policy-gradient is a <b>γ-biased approximation</b> of the true average-reward gradient. — 할인된 정책 경사는 "진짜 목표(장기 평균 보상)" 기울기를 γ 만큼 치우치게 근사한 것. 그래서 continuing task 에서는 average reward 를 목적함수로 쓰기도 해요 ↓</div>
 </section>
 
 <section class="card" id="avg-reward" data-toc="Average reward · differential return">
-  <h2>Average Reward <span class="ko">\(r(\pi)\)와 differential return</span></h2>
+  <h2>Policy Objective Function: Average-reward <span class="ko">\(r(\pi)\)와 differential return</span></h2>
   <span class="slide-ref">p.11 – 12</span>
-  <div class="eq">\[ r(\pi) \doteq \lim_{h\to\infty}\frac1h\sum_{t=1}^{h}\E[R_t \mid S_0, A_{0:t-1}\sim\pi] = \lim_{t\to\infty}\E[R_t\mid\cdot] = \sum_s d_\pi(s)\sum_a\pi(a|s)\sum_{s'}p(s'|s,a)\,r(s,a,s') \]</div>
-  <p>\(d_\pi\): <b>정상(steady-state) 분포</b> — 모든 \(\pi\)에 대해 존재하고 \(S_0\)과 무관하다고 가정(ergodicity). \(\sum_s d_\pi(s)\sum_a\pi(a|s)p(s'|s,a) = d_\pi(s')\).</p>
-  <div class="eq">\[ G_t \doteq (R_{t+1} - r(\pi)) + (R_{t+2} - r(\pi)) + (R_{t+3} - r(\pi)) + \cdots \quad \text{(differential return)} \]</div>
-  <p>리턴을 "평균 보상과의 차이"로 정의해요. 벨만 식도 \(\gamma\) 없이 \(r - r(\pi)\)로 바뀌어요:</p>
-  <div class="eq">\[ v_\pi(s) = \sum_a\pi(a|s)\sum_{s'}p(s'|s,a)\big[r(s,a,s') - r(\pi) + v_\pi(s')\big] \]
-  \[ q_\pi(s,a) = \sum_{s'}p(s'|s,a)\Big[r(s,a,s') - r(\pi) + \sum_{a'}\pi(a'|s')q_\pi(s',a')\Big] \]
-  \[ v_*(s) = \max_a\sum_{s'}p(s'|s,a)\big[r - \max_\pi r(\pi) + v_*(s')\big],\quad q_*(s,a) = \sum_{s'}p(s'|s,a)\big[r - \max_\pi r(\pi) + \max_{a'}q_*(s',a')\big] \]</div>
+  <p><b>방법 2</b>: 한 스텝당 평균 보상을 목적함수로.</p>
+  <div class="eq">\[ \begin{aligned} r(\pi) &\doteq \lim_{h\to\infty}\frac1h\sum_{t=1}^{h}\E[R_t \mid S_0, A_{0:t-1}\sim\pi] &&\text{h 스텝 동안 받은 보상의 평균}\\ &= \lim_{t\to\infty}\E[R_t \mid S_0, A_{0:t-1}\sim\pi] &&\text{오래 지나면 한 스텝 보상의 기댓값}\\ &= \sum_s d_\pi(s)\sum_a\pi(a|s)\sum_{s'}p(s'|s,a)\,r(s,a,s') &&\text{상태 비율 × 행동 확률 × 전이 × 보상} \end{aligned} \]</div>
+  <ul>
+    <li>\(d_\pi(s)\): <b>정상(steady-state) 분포</b> — 아주 오래 돌렸을 때 상태 \(s\)에 있는 비율. 모든 \(\pi\)에 대해 존재하고 시작 상태 \(S_0\)과 무관하다고 가정(<b>ergodicity</b>).</li>
+    <li>정상분포의 성질: 한 스텝 더 가도 분포가 그대로 \[ \sum_s d_\pi(s)\sum_a\pi(a|s)\,p(s'|s,a) = d_\pi(s') \] (p.15 증명에서 이걸 써요)</li>
+  </ul>
+  <h4>Differential return</h4>
+  <div class="eq">\[ G_t \doteq R_{t+1} - r(\pi) + R_{t+2} - r(\pi) + R_{t+3} - r(\pi) + \cdots \]</div>
+  <p>리턴을 <b>"평균 보상과의 차이"</b>의 합으로 정의해요. 그냥 더하면 무한대가 되지만, 평균을 빼면 유한해요. 그러면 벨만 식에서 \(\gamma\)가 사라지고 \(r - r(\pi)\)가 들어가요 (p.12):</p>
+  <div class="eq">\[ \begin{aligned}
+  v_\pi(s) &= \sum_a\pi(a|s)\sum_{s'}p(s'|s,a)\big[r(s,a,s') - r(\pi) + v_\pi(s')\big]\\
+  q_\pi(s,a) &= \sum_{s'}p(s'|s,a)\Big[r(s,a,s') - r(\pi) + \sum_{a'}\pi(a'|s')q_\pi(s',a')\Big]\\
+  v_*(s) &= \max_a\sum_{s'}p(s'|s,a)\big[r(s,a,s') - \max_\pi r(\pi) + v_*(s')\big]\\
+  q_*(s,a) &= \sum_{s'}p(s'|s,a)\Big[r(s,a,s') - \max_\pi r(\pi) + \max_{a'}q_*(s',a')\Big]
+  \end{aligned} \]</div>
+  <p class="hint">03장 벨만 식과 비교: \(r + \gamma v(s')\) → \(r - r(\pi) + v(s')\). 할인 대신 "평균을 빼기"로 무한 합을 유한하게 만든 거예요.</p>
 </section>
 
 <section class="card" id="pgt-cont" data-toc="정책 경사 정리 (continuing)">
-  <h2>Policy Gradient Theorem (Continuing) <span class="ko">\(J = r(\pi)\)</span></h2>
+  <h2>Policy Gradient Theorem (Continuing Task) <span class="ko">\(J = r(\pi)\)</span></h2>
   <span class="slide-ref">p.13 – 15</span>
-  <div class="label thm"><span class="tag">Theorem</span> 목적함수 \(J = r(\pi)\)에 대해 \[ \nabla_\theta J(\theta) = \sum_s d_\pi(s)\sum_a\nabla_\theta\pi_\theta(a|s)\,q_\pi(s,a) = \E_\pi\big[\nabla_\theta\log\pi_\theta(a|s)\,q_\pi(s,a)\big] \] (비례가 아니라 <b>등호</b>!)</div>
-  <div class="label proof"><span class="tag">증명 흐름</span>
-    <p>① \(\nabla v_\pi(s) = \sum_a[\nabla\pi(a|s)q_\pi(s,a) + \pi(a|s)\nabla q_\pi(s,a)]\), 그리고 \(\nabla q_\pi(s,a) = -\nabla r(\pi) + \sum_{s'}p(s'|s,a)\nabla v_\pi(s')\).</p>
-    <p>② 정리하면 \(\nabla r(\pi) = \sum_a[\nabla\pi(a|s)q_\pi(s,a) + \pi(a|s)\sum_{s'}p(s'|s,a)\nabla v_\pi(s')] - \nabla v_\pi(s)\) — 좌변이 \(s\)와 무관.</p>
-    <p>③ 양변에 \(d_\pi(s)\)를 곱해 합하면, 정상분포 성질 \(\sum_s d_\pi(s)\sum_a\pi(a|s)p(s'|s,a) = d_\pi(s')\) 때문에 \(\sum_{s'}d_\pi(s')\nabla v_\pi(s') - \sum_s d_\pi(s)\nabla v_\pi(s) = 0\) 으로 소거.</p>
-    <p>④ 남은 것: \(\nabla J = \sum_s d_\pi(s)\sum_a\nabla\pi(a|s)q_\pi(s,a) = \E_\pi[\nabla\log\pi(a|s)\,q_\pi(s,a)]\). ∎</p>
-  </div>
+  <div class="label thm"><span class="tag">Theorem</span> 미분 가능한 모든 정책, 목적함수 \(J = r(\pi)\)에 대해 \[ \nabla_\theta J(\theta) = \sum_s d_\pi(s)\sum_{a\in\A}\nabla_\theta\pi_\theta(a|s)\,q_\pi(s,a) = \E_\pi\big[\nabla_\theta\log\pi_\theta(a|s)\,q_\pi(s,a)\big] \] 에피소딕(∝)과 달리 <b>등호</b>예요.</div>
+  <h4>증명 1단계 (p.14): \(\nabla v_\pi(s)\)를 펼치기</h4>
+  <div class="eq">\[ \begin{aligned}
+  \nabla v_\pi(s) &= \nabla\Big[\sum_a\pi(a|s)q_\pi(s,a)\Big] &&v = \textstyle\sum\pi q\\
+  &= \sum_a\big[\nabla\pi(a|s)\,q_\pi(s,a) + \pi(a|s)\nabla q_\pi(s,a)\big] &&\text{곱의 미분}\\
+  &= \sum_a\Big[\nabla\pi(a|s)\,q_\pi(s,a) + \pi(a|s)\nabla\sum_{s'}p(s'|s,a)\big(r(s,a,s') - r(\pi) + v_\pi(s')\big)\Big] &&q \text{ 에 p.12 벨만 식 대입}\\
+  &= \sum_a\Big[\nabla\pi(a|s)\,q_\pi(s,a) + \pi(a|s)\Big(-\nabla r(\pi) + \sum_{s'}p(s'|s,a)\nabla v_\pi(s')\Big)\Big] &&p, r(s,a,s') \text{ 는 θ 무관, } \textstyle\sum_{s'}p = 1
+  \end{aligned} \]</div>
+  <p>\(\sum_a\pi(a|s) = 1\)이니 \(\nabla r(\pi)\) 항을 좌변으로 넘기면:</p>
+  <div class="eq">\[ \nabla r(\pi) = \sum_a\Big[\nabla\pi(a|s)\,q_\pi(s,a) + \pi(a|s)\sum_{s'}p(s'|s,a)\nabla v_\pi(s')\Big] - \nabla v_\pi(s) \]</div>
+  <p>좌변은 \(s\)와 무관한 숫자예요 → 양변에 \(d_\pi(s)\)를 곱해 모든 \(s\)에 대해 더해도(\(\sum_s d_\pi(s) = 1\)) 좌변은 그대로: \(\nabla J(\theta) = \sum_s d_\pi(s)\big(\cdots\big)\).</p>
+  <h4>증명 2단계 (p.15): 정상분포로 소거</h4>
+  <div class="eq">\[ \begin{aligned}
+  \nabla J(\theta) &= \sum_s d_\pi(s)\sum_a\nabla\pi(a|s)q_\pi(s,a) + \sum_s d_\pi(s)\sum_a\pi(a|s)\sum_{s'}p(s'|s,a)\nabla v_\pi(s') - \sum_s d_\pi(s)\nabla v_\pi(s)\\
+  &= \sum_s d_\pi(s)\sum_a\nabla\pi(a|s)q_\pi(s,a) + \sum_{s'}\nabla v_\pi(s')\,\underbrace{\sum_s d_\pi(s)\sum_a\pi(a|s)p(s'|s,a)}_{=\,d_\pi(s')\ \text{(정상분포)}} - \sum_s d_\pi(s)\nabla v_\pi(s)\\
+  &= \sum_s d_\pi(s)\sum_a\nabla\pi(a|s)q_\pi(s,a) + \underbrace{\sum_{s'}d_\pi(s')\nabla v_\pi(s') - \sum_s d_\pi(s)\nabla v_\pi(s)}_{\text{같은 것끼리 빼기} \;=\; 0}\\
+  &= \sum_s d_\pi(s)\sum_a\nabla\pi(a|s)q_\pi(s,a) = \sum_s d_\pi(s)\sum_a\pi(a|s)\nabla\log\pi(a|s)\,q_\pi(s,a) = \E_{\pi_\theta}\big[\nabla\log\pi_\theta(a|s)\,q_{\pi_\theta}(s,a)\big] \ \blacksquare
+  \end{aligned} \]</div>
+  <div class="note"><span class="hand">외울 흐름</span>① \(v = \sum\pi q\) 미분 ② \(q\)에 벨만 식 대입 → \(\nabla r(\pi)\)가 튀어나옴 ③ 정리하고 \(d_\pi\)로 평균 ④ 정상분포 성질로 \(\nabla v\) 항 두 개가 상쇄. 에피소딕은 상태 방문 횟수 \(Z\)가 남아서 ∝ 였지만, 여기선 \(d_\pi\)가 이미 분포라 =.</div>
 </section>
 
 <section class="card" id="ac-cont" data-toc="One-step AC (continuing)">
   <h2>Actor-Critic for Continuing Tasks <span class="ko">평균 보상 \(\bar R\)도 같이 학습</span></h2>
   <span class="slide-ref">p.16 – 17</span>
-  <p>변형들은 같고, TD 오차만 \(\delta_t = R_{t+1} - r(\pi) + v_{\pi_\theta}(S_{t+1}) - v_{\pi_\theta}(S_t)\) (γ 없음).</p>
-<pre class="code"><span class="k">for</span> each time step:                       <span class="c"># 에피소드 구분 없음</span>
-  A ~ π(·|S, θ);  take A, observe S′, R
-  δ ← R − R̄ + V(S′) − V(S)               <span class="c"># Critic</span>
-  R̄ ← R̄ + α_R δ                          <span class="c"># 평균 보상 추정</span>
-  θ ← θ + α_θ δ ∇_θ log π_θ(A|S)         <span class="c"># Actor</span>
-  V(S) ← V(S) + α_V δ
+  <p><b>p.16</b>: 변형들은 에피소딕과 같은 모양(이번엔 =). TD actor-critic 의 δ 만 \(\gamma\) 대신 평균 보상을 빼요: \(\delta_t = R_{t+1} - r(\pi) + v_{\pi_\theta}(S_{t+1}) - v_{\pi_\theta}(S_t)\).</p>
+<pre class="code"><span class="k">for</span> each time step:                       <span class="c"># 에피소드 구분 없음 → I(=γ^t) 도 없음</span>
+  A ~ π(·|S, θ);  take action A, observe S′, R
+  δ ← R − R̄ + V(S′) − V(S)               <span class="c"># Critic − V(S)</span>
+  R̄ ← R̄ + α^R̄ δ                          <span class="c"># 평균 보상 r(π) 추정치도 갱신</span>
+  θ ← θ + α^θ δ ∇_θ log π_θ(A|S)         <span class="c"># Actor − π_θ(A|S)</span>
+  V(S) ← V(S) + α^V δ
   S ← S′</pre>
-  <p class="hint">슬라이드 17쪽의 \(\delta \leftarrow R - R + \dots\)는 \(R - \bar R\)(평균 보상 추정치)를 뜻해요. 에피소딕 버전과 달리 \(I\)(= γᵗ)가 없어요.</p>
+  <div class="tbl-wrap"><table class="t">
+    <thead><tr><th></th><th>에피소딕 one-step AC (p.7)</th><th>continuing AC (p.17)</th></tr></thead>
+    <tbody>
+      <tr><td>δ</td><td>\(R + \gamma V(S') - V(S)\)</td><td>\(R - \bar R + V(S') - V(S)\)</td></tr>
+      <tr><td>추가로 배우는 것</td><td>−</td><td>평균 보상 \(\bar R\)</td></tr>
+      <tr><td>\(I = \gamma^t\)</td><td>있음</td><td>없음</td></tr>
+      <tr><td>스텝 크기</td><td>α (actor), β (critic)</td><td>\(\alpha^\theta, \alpha^V, \alpha^{\bar R}\) 세 개</td></tr>
+    </tbody>
+  </table></div>
+  <div class="prob"><span class="ptitle">미니 연습</span>\(\bar R = 1\), \(V(S) = 2\), \(V(S') = 3\), 보상 \(R = 0\), \(\alpha^{\bar R} = 0.1\), \(\alpha^V = 0.5\)일 때 δ, 새 \(\bar R\), 새 \(V(S)\)는?</div>
+  <div class="sol"><span class="ptitle">풀이</span>\(\delta = 0 - 1 + 3 - 2 = 0\) → \(\bar R\), \(V\) 모두 변화 없음. \(R = 2\)였다면 \(\delta = 2 - 1 + 3 - 2 = 2\), \(\bar R = 1 + 0.1\times2 = 1.2\), \(V(S) = 2 + 0.5\times2 = 3\).</div>
 </section>
 
 <section class="card tint" id="quiz09" data-toc="셀프 체크 퀴즈">

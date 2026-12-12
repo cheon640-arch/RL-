@@ -8,10 +8,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,400..700,0..100,0..1&family=Gaegu:wght@400;700&family=Geist:wght@400;500&family=Gowun+Dodum&family=JetBrains+Mono&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
-<link rel="stylesheet" href="assets/style.css?v=2">
+<link rel="stylesheet" href="assets/style.css?v=4">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
-<script defer src="assets/app.js"></script>
+<script defer src="assets/app.js?v=2"></script>
+<script defer src="assets/figs.js?v=2"></script>
 <script defer src="assets/widgets.js"></script>
 <script defer src="assets/widgets2.js?v=4"></script>
 <script defer src="assets/anim.js"></script>
@@ -35,119 +36,197 @@
 
 <h2 class="part-title"><small>part 1</small>three problems, three solutions</h2>
 
-<section class="card tint" id="objective" data-toc="목적함수와 세 가지 문제">
-  <h2>Policy Objective Function <span class="ko">무엇이 어려운가</span></h2>
-  <span class="slide-ref">p.2 – 3, 6, 8 – 9</span>
-  <div class="eq">\[ J(\pi) = \E_{\tau\sim\pi}\big[G(\tau)\big], \qquad G(\tau) = R_1 + \gamma R_2 + \cdots + \gamma^{T-1}R_T \]</div>
+<section class="card tint" id="objective" data-toc="목적함수와 문제 1">
+  <h2>Policy Objective Functions <span class="ko">무엇을 최대화하나 + 문제 1</span></h2>
+  <span class="slide-ref">p.2 – 3</span>
+  <p><b>목표</b>: 기대 리턴을 최대로 만드는 정책 \(\pi\)를 찾기. 07장에서 본 그 식이에요.</p>
+  <div class="eq">\[ \tau = (S_0, A_0, R_1, S_1, A_1, R_2, \dots, R_T),\qquad G(\tau) = R_1 + \gamma R_2 + \gamma^2R_3 + \cdots + \gamma^{T-1}R_T,\qquad J(\pi) = \E_{\tau\sim\pi}[G(\tau)] \]</div>
+  <ul>
+    <li>\(\tau\): 에피소드 하나의 기록(궤적). \(G(\tau)\): 그 에피소드의 성적(할인 보상 합).</li>
+    <li>\(J(\pi)\): 정책 \(\pi\)로 에피소드를 무한히 돌렸을 때 평균 성적.</li>
+  </ul>
+  <div class="label"><span class="tag">문제 1</span> \(\pi(a|s)\)는 <b>확률분포</b>여야 해요(모든 값 ≥ 0, 행동에 대해 합 = 1). 그래서 \(\pi\)를 직접 바꾸며 최적화하면 이 조건을 계속 지켜야 하는 <b>제약 있는 최적화</b>가 돼요. 07장 옵티마이저들은 제약이 없는 문제용이었죠.</div>
+  <p>이 장은 이렇게 <b>문제 3개 → 해결 3개</b>로 진행돼요:</p>
   <div class="tbl-wrap"><table class="t">
-    <thead><tr><th></th><th>문제</th><th>해결</th></tr></thead>
+    <thead><tr><th></th><th>문제</th><th>해결</th><th>슬라이드</th></tr></thead>
     <tbody>
-      <tr><td>1</td><td>\(\pi(a|s)\)는 확률분포여야 함 → 제약 있는 최적화</td><td><b>매개변수화 정책</b> \(\pi_\theta\): \(\theta\)는 제약 없음</td></tr>
-      <tr><td>2</td><td>\(J\)는 <b>모든 궤적</b>에 대한 기댓값 → 정확히 계산 불가</td><td><b>확률적 경사(SGD)</b>: 샘플 궤적 하나로 기울기 추정</td></tr>
-      <tr><td>3</td><td>기댓값을 취하는 분포 \(\pi_\theta\) 자체가 \(\theta\)에 의존 → 기울기를 기댓값 안으로 못 넣음</td><td><b>로그 미분 트릭</b> (log-derivative trick)</td></tr>
+      <tr><td>1</td><td>\(\pi(a|s)\)가 확률분포여야 함 → 제약 있는 최적화</td><td><b>매개변수화 정책</b> \(\pi_\theta\): \(\theta\)는 아무 실수나 OK</td><td>p.3 → p.4</td></tr>
+      <tr><td>2</td><td>\(J\)는 <b>모든 궤적</b>에 대한 기댓값 → 정확히 계산 불가</td><td><b>확률적 경사(SGD)</b>: 샘플 궤적으로 추정</td><td>p.6 → p.7</td></tr>
+      <tr><td>3</td><td>기댓값의 분포 \(\pi_\theta\) 자체가 \(\theta\)에 의존</td><td><b>로그 미분 트릭</b></td><td>p.9 → p.10</td></tr>
     </tbody>
   </table></div>
 </section>
 
 <section class="card" id="param" data-toc="해결 1: 매개변수화 정책">
-  <h2>Solution 1. Parameterized Policy <span class="ko">softmax · Gaussian</span></h2>
+  <h2>Solution 1. Parameterized Policy <span class="ko">θ 로 정책 만들기</span></h2>
   <span class="slide-ref">p.4 – 5</span>
-  <p>정책을 \(\pi_\theta(a|s)\)로 두고 최적의 \(\theta\)를 찾아요: \(J(\theta) = \E_{\tau\sim\pi_\theta}[G(\tau)]\).</p>
+  <p>정책을 숫자 벡터 \(\theta\)로 표현해요: \(\pi_\theta(a|s)\). 목표는 "가장 좋은 \(\pi\)" 대신 <b>"가장 좋은 \(\theta\)"</b>를 찾는 것: \(J(\theta) = \E_{\tau\sim\pi_\theta}[G(\tau)]\). \(\theta\)는 어떤 실수여도 정책이 자동으로 확률분포가 되게 만들면 <b>제약이 사라져요</b>.</p>
   <div class="cols">
-    <div class="box"><h4>Softmax 정책 (이산 행동)</h4><div class="eq">\[ \pi_\theta(a|s) = \frac{\exp(\theta^T f(s,a))}{\sum_{a'\in\A}\exp(\theta^T f(s,a'))} \]</div><p>\(f(s,a)\) = 특징(feature). 어떤 \(\theta\)든 자동으로 확률(합 1, 양수).</p></div>
-    <div class="box"><h4>Gaussian 정책 (연속 행동)</h4><div class="eq">\[ A_t \sim \mathcal N\big(\mu_\theta(S_t),\ \sigma_\theta^2(S_t)\big) \]</div><p>평균·표준편차를 \(\theta\)로 출력 (예: 로봇 토크).</p></div>
+    <div class="box"><h4>Ex #1. Softmax 정책 (이산 행동)</h4><div class="eq">\[ \pi_\theta(a|s) = \frac{\exp(\theta^T f(s,a))}{\sum_{a'\in\A}\exp(\theta^T f(s,a'))} \]</div>
+      <p>\(f(s,a)\) = (상태, 행동)의 특징 벡터. \(\exp\)라서 항상 양수, 전체 합으로 나눠서 합이 1.</p>
+      <p class="hint">이 장 예제는 전부 <b>테이블형</b>: 상태마다 행동별 숫자 \(\theta_{a|s}\)를 하나씩 두는 경우예요. 그러면 \(\pi(a|s) = e^{\theta_{a|s}}/\sum_{a'}e^{\theta_{a'|s}}\). 예) 모든 \(\theta = 0\)이면 행동 4개 각각 \(e^0/(4e^0) = 0.25\).</p></div>
+    <div class="box"><h4>Ex #2. Gaussian 정책 (연속 행동)</h4><div class="eq">\[ A_t \sim \mathcal N\big(\mu_\theta(S_t),\ \sigma_\theta^2(S_t)\big) \]</div><p>행동이 실수(예: 핸들 각도, 로봇 토크)일 때. \(\theta\)가 평균 \(\mu\)와 표준편차 \(\sigma\)를 정하고, 행동은 그 정규분포에서 뽑아요.</p></div>
   </div>
-  <p><b>Policy gradient</b>: \(J(\theta)\)의 국소 <b>최대</b>를 경사 상승으로 찾아요.</p>
-  <div class="eq">\[ \Delta\theta = \alpha\nabla_\theta J(\theta), \qquad \nabla_\theta J(\theta) = \Big(\tfrac{\partial J}{\partial\theta_1}, \dots, \tfrac{\partial J}{\partial\theta_n}\Big)^T \]</div>
+  <h4>Policy Gradient (p.5)</h4>
+  <p>\(J(\theta)\)를 <b>키우고</b> 싶으니까 07장 GD 를 반대로: 기울기 방향으로 <b>올라가요(경사 상승)</b>.</p>
+  <div class="eq">\[ \Delta\theta = \alpha\nabla_\theta J(\theta), \qquad \nabla_\theta J(\theta) = \begin{pmatrix}\partial J(\theta)/\partial\theta_1\\ \vdots\\ \partial J(\theta)/\partial\theta_n\end{pmatrix} \]</div>
+  <p>\(\nabla_\theta J(\theta)\)를 <b>policy gradient(정책 경사)</b>라고 불러요. \(\alpha\)는 스텝 크기. 국소 최대(local maximum)를 찾아요.</p>
 </section>
 
-<section class="card" id="sgd" data-toc="해결 2: 확률적 경사">
-  <h2>Solution 2. Stochastic Gradient Descent <span class="ko">샘플로 기울기 추정</span></h2>
-  <span class="slide-ref">p.7</span>
-  <p>목적함수가 확률변수 \(\xi\)에 대한 기댓값일 때: \(f(\mathbf x) = \E_{\xi\sim\mathcal D}[F(\mathbf x,\xi)]\).</p>
-  <ul>
-    <li>정확한 기울기는 기댓값이 필요해서 비싸거나 불가능.</li>
-    <li>\(\mathcal D\)가 \(\mathbf x\)에 <b>의존하지 않으면</b> 기울기를 안으로: \(\nabla f(\mathbf x) = \E_{\xi\sim\mathcal D}[\nabla_{\mathbf x}F(\mathbf x,\xi)]\)</li>
-    <li>샘플 \(\xi_k\) 하나로 \(\nabla_{\mathbf x}F(\mathbf x_k, \xi_k)\)를 대신 사용 → \(\mathbf x_{k+1} \leftarrow \mathbf x_k - \alpha_k\nabla_{\mathbf x}F(\mathbf x_k,\xi_k)\)</li>
-    <li><b>미니배치</b>: \(B\)개 평균 → 분산이 \(1/B\)로 줄어요.</li>
-  </ul>
-  <div class="note"><span class="hand">그런데…</span>정책 경사에서는 \(\tau\)의 분포 \(\pi_\theta\)가 바로 \(\theta\)에 의존해요. 그래서 "기울기를 안으로 넣기"가 그냥은 안 돼요 → 문제 3.</div>
+<section class="card" id="sgd" data-toc="문제 2 → 해결 2: SGD">
+  <h2>Problem 2 → Solution 2. Stochastic Gradient Descent <span class="ko">샘플로 기울기 추정</span></h2>
+  <span class="slide-ref">p.6 – 8</span>
+  <div class="label"><span class="tag">문제 2</span> \(J(\theta) = \E_{\tau\sim\pi_\theta}[G(\tau)]\)는 <b>가능한 모든 궤적</b>에 대한 기댓값이에요. 궤적 수는 상태·행동 수의 거듭제곱으로 늘어나니 전부 더해서 정확히 계산할 수 없어요.</div>
+  <p><b>해결: SGD</b> (p.7). 목적함수가 확률변수 \(\xi\)에 대한 기댓값일 때 일반적으로 쓰는 방법이에요.</p>
+  <div class="eq">\[ f(\mathbf x) = \E_{\xi\sim\mathcal D}[F(\mathbf x,\xi)] \]</div>
+  <ol>
+    <li>정확한 기울기 \(\nabla f(\mathbf x^{(k)}) = \nabla_{\mathbf x}\E_{\xi\sim\mathcal D}[F(\mathbf x^{(k)},\xi)]\)는 기댓값이 필요해서 비싸거나 불가능.</li>
+    <li>\(\mathcal D\)가 \(\mathbf x\)에 <b>의존하지 않으면</b> 미분을 기댓값 안으로 넣을 수 있어요: \(\nabla f(\mathbf x^{(k)}) = \E_{\xi\sim\mathcal D}[\nabla_{\mathbf x}F(\mathbf x^{(k)},\xi)]\)</li>
+    <li>그러면 샘플 하나 \(\xi^{(k)}\sim\mathcal D\)를 뽑아 \(\nabla_{\mathbf x}F(\mathbf x^{(k)},\xi^{(k)})\)를 정확한 기울기 대신 써요 (평균적으로는 맞는 값).</li>
+    <li><b>미니배치</b>: 샘플 \(B\)개의 평균을 쓰면 분산이 \(1/B\)로 줄어요.</li>
+  </ol>
+  <div class="eq">\[ \textbf{실제 업데이트: } \mathbf x^{(k+1)} \leftarrow \mathbf x^{(k)} - \alpha^{(k)}\nabla_{\mathbf x}F(\mathbf x^{(k)},\xi^{(k)}) \]</div>
+  <div class="note"><span class="hand">비유</span>전교생 평균 키를 알고 싶은데 다 재기 힘들면 몇 명만 재서 평균을 내죠. 한 명만 재면 들쭉날쭉(분산 큼), 여러 명이면 안정적. RL 에선 "에피소드 한 번 돌려 보기"가 샘플 하나예요.</div>
 </section>
 
-<section class="card" id="logtrick" data-toc="해결 3: 로그 미분 트릭">
-  <h2>Solution 3. Log-derivative Trick <span class="ko">\(\nabla P = P\,\nabla\log P\)</span></h2>
-  <span class="slide-ref">p.10</span>
+<section class="card" id="logtrick" data-toc="문제 3 → 해결 3: 로그 미분 트릭">
+  <h2>Problem 3 → Solution 3. Log-derivative Trick <span class="ko">\(\nabla P = P\,\nabla\log P\)</span></h2>
+  <span class="slide-ref">p.9 – 10</span>
+  <div class="label"><span class="tag">문제 3</span> SGD 2번 단계("미분을 기댓값 안으로")는 분포 \(\mathcal D\)가 \(\mathbf x\)와 무관할 때만 돼요. 그런데 여기선 궤적 분포가 \(\pi_\theta\) — <b>바로 우리가 미분하려는 \(\theta\)에 의존</b>해요. \(\theta\)를 바꾸면 어떤 궤적이 나올지 자체가 바뀌니까요.</div>
+  <p><b>해결</b>: 미분 공식 \((\log P)' = P'/P\), 즉 \(\nabla P = P\,\nabla\log P\)를 이용해 기댓값 꼴을 다시 만들어요. 한 줄씩:</p>
   <div class="eq">\[ \begin{aligned}
-  \nabla_\theta J(\theta) &= \nabla_\theta \sum_\tau P(\tau|\theta) G(\tau) = \sum_\tau G(\tau)\nabla_\theta P(\tau|\theta) &&(\because \nabla_\theta G(\tau) = 0)\\
-  &= \sum_\tau G(\tau) P(\tau|\theta)\frac{\nabla_\theta P(\tau|\theta)}{P(\tau|\theta)} = \sum_\tau P(\tau|\theta)\,G(\tau)\nabla_\theta\log P(\tau|\theta)\\
-  &= \E_{\tau\sim\pi_\theta}\big[G(\tau)\nabla_\theta\log P(\tau|\theta)\big]
+  \nabla_\theta J(\theta) &= \nabla_\theta\E_{\tau\sim\pi_\theta}[G(\tau)] = \nabla_\theta\sum_\tau P(\tau|\theta)\,G(\tau) &&\text{① 기댓값 = 확률 × 값의 합}\\
+  &= \sum_\tau \nabla_\theta\big(P(\tau|\theta)G(\tau)\big) = \sum_\tau\{G(\tau)\nabla_\theta P(\tau|\theta) + P(\tau|\theta)\nabla_\theta G(\tau)\} &&\text{② 곱의 미분}\\
+  &= \sum_\tau G(\tau)\nabla_\theta P(\tau|\theta) &&\text{③ } \nabla_\theta G(\tau) = 0 \text{ (이미 일어난 보상 합은 θ 와 무관)}\\
+  &= \sum_\tau G(\tau)P(\tau|\theta)\frac{\nabla_\theta P(\tau|\theta)}{P(\tau|\theta)} = \sum_\tau G(\tau)P(\tau|\theta)\nabla_\theta\log P(\tau|\theta) &&\text{④ P 를 곱하고 나누기 → 로그 미분}\\
+  &= \E_{\tau\sim\pi_\theta}\big[G(\tau)\nabla_\theta\log P(\tau|\theta)\big] &&\text{⑤ 다시 기댓값 꼴! → 샘플로 추정 가능}
   \end{aligned} \]</div>
-  <p>궤적 확률을 펼치면 환경 부분은 \(\theta\)와 무관해서 미분하면 사라져요:</p>
-  <div class="eq">\[ \log P(\tau|\theta) = \log p(S_0) + \sum_{t=0}^{T-1}\log\pi_\theta(A_t|S_t) + \sum_{t=0}^{T-1}\log p(S_{t+1}|S_t,A_t) \;\Rightarrow\; \nabla_\theta\log P(\tau|\theta) = \sum_{t=0}^{T-1}\nabla_\theta\log\pi_\theta(A_t|S_t) \]</div>
-  <div class="label thm"><span class="tag">결과</span> \[ \nabla_\theta J(\theta) = \E_{\tau\sim\pi_\theta}\Big[\sum_{t=0}^{T-1} G(\tau)\,\nabla_\theta\log\pi_\theta(A_t|S_t)\Big] \] <b>모델(전이확률) 없이</b> 샘플만으로 계산 가능!</div>
+  <p>남은 건 \(\nabla_\theta\log P(\tau|\theta)\). 궤적 확률을 펼치면 (p.10 오른쪽 상자):</p>
+  <div class="eq">\[ \begin{aligned}
+  \log P(\tau|\theta) &= \log\big[p(S_0)\,\pi_\theta(A_0|S_0)\,p(S_1|S_0,A_0)\cdots\pi_\theta(A_{T-1}|S_{T-1})\,p(S_T|S_{T-1},A_{T-1})\big]\\
+  &= \underbrace{\log p(S_0)}_{\text{θ 무관}} + \sum_{t=0}^{T-1}\log\pi_\theta(A_t|S_t) + \underbrace{\sum_{t=0}^{T-1}\log p(S_{t+1}|S_t,A_t)}_{\text{환경, θ 무관}}\\
+  \Rightarrow\ \nabla_\theta\log P(\tau|\theta) &= \nabla_\theta\sum_{t=0}^{T-1}\log\pi_\theta(A_t|S_t)
+  \end{aligned} \]</div>
+  <div class="label thm"><span class="tag">결과</span> \[ \nabla_\theta J(\theta) = \E_{\tau\sim\pi_\theta}\Big[\sum_{t=0}^{T-1} G(\tau)\,\nabla_\theta\log\pi_\theta(A_t|S_t)\Big] \] 환경의 전이확률 \(p\)가 미분에서 사라졌어요 → <b>모델 없이(model-free)</b> 에피소드 샘플만으로 계산 가능!</div>
 </section>
 
 <section class="card" id="score" data-toc="Score function">
   <h2>Score Function <span class="ko">\(\nabla_\theta\log\pi_\theta(a|s)\)</span></h2>
   <span class="slide-ref">p.11</span>
+  <p>결과 식에서 밑줄 친 부분 \(\nabla_\theta\log\pi_\theta(A_t|S_t)\)을 <b>score function</b>이라고 불러요. 정책 모양별로 공식이 있어요.</p>
   <div class="cols">
-    <div class="box"><h4>Softmax (선형 특징)</h4><div class="eq">\[ \nabla_\theta\log\pi_\theta(a|s) = f(s,a) - \E_{\pi_\theta}[f(s,\cdot)] \]</div><p>테이블형(행동마다 \(\theta_X\) 하나)이면:<br>\(\partial\log\pi_a/\partial\theta_a = 1 - \pi_a\), \(\partial\log\pi_a/\partial\theta_b = -\pi_b\ (b\ne a)\)</p></div>
-    <div class="box"><h4>Gaussian</h4><div class="eq">\[ \frac{a-\mu_\theta(s)}{\sigma_\theta(s)^2}\nabla_\theta\mu_\theta(s) + \Big(\frac{(a-\mu_\theta(s))^2}{\sigma_\theta(s)^2} - 1\Big)\nabla_\theta\log\sigma_\theta(s) \]</div></div>
+    <div class="box"><h4>Softmax (이산)</h4><div class="eq">\[ \nabla_\theta\log\pi_\theta(a|s) = f(s,a) - \E_{\pi_\theta}[f(s,\cdot)] \]</div><p>(\(f(s,a)\)가 선형 특징일 때) = "고른 행동의 특징 − 평균 특징"</p></div>
+    <div class="box"><h4>Gaussian (연속)</h4><div class="eq">\[ \frac{a-\mu_\theta(s)}{\sigma_\theta(s)^2}\nabla_\theta\mu_\theta(s) + \Big[\frac{(a-\mu_\theta(s))^2}{\sigma_\theta(s)^2} - 1\Big]\nabla_\theta\log\sigma_\theta(s) \]</div></div>
   </div>
-  <div class="note"><span class="hand">외우는 법</span>고른 행동의 θ: <b>1 − 그 확률</b>, 나머지 행동의 θ: <b>− 그 행동의 확률</b>. 이 장의 모든 손계산은 이 두 개로 끝나요.</div>
+  <h4>테이블형 softmax 의 score (예제에서 계속 씀) — 직접 유도</h4>
+  <p>행동 \(a\)를 골랐을 때 \(\log\pi(a) = \theta_a - \log\sum_{b}e^{\theta_b}\). 이걸 각 \(\theta\)로 미분하면:</p>
+  <div class="eq">\[ \frac{\partial\log\pi(a)}{\partial\theta_a} = 1 - \frac{e^{\theta_a}}{\sum_b e^{\theta_b}} = 1 - \pi(a), \qquad \frac{\partial\log\pi(a)}{\partial\theta_b} = 0 - \frac{e^{\theta_b}}{\sum_c e^{\theta_c}} = -\pi(b)\quad(b\ne a) \]</div>
+  <div class="note"><span class="hand">외우는 법</span>고른 행동의 θ: <b>1 − 그 확률</b> (양수 → 그 행동 강화), 고르지 않은 행동의 θ: <b>− 그 행동의 확률</b> (음수 → 약화). 슬라이드 표기로는 \(\nabla_{\theta_X}\log\pi(X) = 1-\pi(X)\), \(\nabla_{\theta_{X^-}}\log\pi(X) = -\pi(X^-)\). \(X^-\)는 "X 가 아닌 행동". 이 장의 모든 손계산은 이 두 줄로 끝나요.</div>
+</section>
+
+<section class="card" id="pg-alg" data-toc="MC 정책 경사 알고리즘">
+  <h2>Policy Gradient Algorithm <span class="ko">Monte-Carlo 기반</span></h2>
+  <span class="slide-ref">p.12, 15</span>
+  <div class="eq">\[ \nabla_\theta J(\theta) = \E_{\tau\sim\pi_\theta}\Big[\sum_{t=0}^{T-1}G(\tau)\nabla_\theta\log\pi_\theta(A_t|S_t)\Big], \qquad \Delta\theta = \alpha\nabla_\theta J(\theta) \]</div>
+<pre class="code"><span class="k">for</span> each episode τ ~ π_θ:            <span class="c"># 에피소드를 끝까지 한 번 돌리고 (샘플 1개 = SGD)</span>
+  <span class="k">for</span> t = 0 to T−1:                 <span class="c"># 지나온 (S_t, A_t) 마다</span>
+    θ ← θ + α G(τ) ∇_θ log π_θ(A_t|S_t)</pre>
+  <figure class="fig" data-fig="pgchain"><figcaption>p.12 그림 다시 그리기: 기댓값 대신 샘플 에피소드 하나의 합 \(\sum_t G(\tau)\nabla\log\pi(A_t|S_t)\)을 기울기로 써요.</figcaption></figure>
+  <ul><li><b>\(\nabla_\theta\log\pi_\theta(A_t|S_t)\)</b>: 방금 한 행동 \(A_t\)를 <b>더 자주 하게 만드는 방향</b> (score)</li><li><b>\(G(\tau)\)</b>: 그 강화의 <b>세기</b>. 리턴이 크면 많이 강화, 음수면 반대로(덜 하게)</li></ul>
+</section>
+
+<section class="card" id="pg-ex" data-toc="예제: 행동 A/B">
+  <h2>Example <span class="ko">상태 1개, 행동 2개</span></h2>
+  <span class="slide-ref">p.13</span>
+  <div class="prob"><span class="ptitle">문제 (p.13)</span>
+    <ul style="margin:0">
+      <li>\(\S = \{1\}\), \(\A = \{A, B\}\), \(\alpha = 0.1\), \(\theta = [\theta_A, \theta_B]\)는 0 으로 초기화</li>
+      <li>Softmax 정책: \(\pi(A) = \dfrac{\exp\theta_A}{\exp\theta_A + \exp\theta_B}\), \(\pi(B) = 1 - \pi(A)\)</li>
+      <li>Score: \(\nabla_{\theta_A}\log\pi(A) = 1-\pi(A)\), \(\nabla_{\theta_B}\log\pi(A) = -\pi(B)\), \(\nabla_{\theta_A}\log\pi(B) = -\pi(A)\), \(\nabla_{\theta_B}\log\pi(B) = 1-\pi(B)\)</li>
+      <li>에피소드 1) 행동 \(A\), \(G_t = 1\) &nbsp;&nbsp; 에피소드 2) 행동 \(B\), \(G_t = 100\)</li>
+      <li>각 에피소드 뒤의 \(\theta\)와 정책 \(\pi\)를 구하세요. (슬라이드의 빈 상자 두 개)</li>
+    </ul></div>
+  <div class="sol"><span class="ptitle">풀이 1) A, G = 1</span>
+    시작 확률: \(\theta = (0, 0)\) → \(\pi(A) = \pi(B) = e^0/(e^0 + e^0) = 0.5\).<br>
+    업데이트 규칙 \(\theta \leftarrow \theta + \alpha\,G\,\nabla_\theta\log\pi(A)\), 고른 행동은 A:
+    \[ \theta_A \leftarrow 0 + 0.1\times1\times\underbrace{(1 - 0.5)}_{1-\pi(A)} = 0.05,\qquad \theta_B \leftarrow 0 + 0.1\times1\times\underbrace{(-0.5)}_{-\pi(B)} = -0.05 \]
+    새 정책: \(\pi(A) = \dfrac{e^{0.05}}{e^{0.05} + e^{-0.05}} = \dfrac{1.0513}{1.0513 + 0.9512} = 0.525\), \(\pi(B) = 0.475\). → A 를 해서 보상 1 을 받았으니 A 가 조금 늘었어요.</div>
+  <div class="sol"><span class="ptitle">풀이 2) B, G = 100</span>
+    이번 확률 \(\pi(A) = 0.525,\ \pi(B) = 0.475\), 고른 행동은 B:
+    \[ \theta_A \leftarrow 0.05 + 0.1\times100\times\underbrace{(-0.525)}_{-\pi(A)} = 0.05 - 5.25 = -5.2,\qquad \theta_B \leftarrow -0.05 + 0.1\times100\times\underbrace{(1 - 0.475)}_{1-\pi(B)} = -0.05 + 5.25 = 5.2 \]
+    새 정책: \(\pi(A) = \dfrac{e^{-5.2}}{e^{-5.2} + e^{5.2}} = \dfrac{1}{1 + e^{10.4}} \approx 0.00003\), \(\pi(B) \approx 0.99997\).</div>
+  <div class="fix"><b class="t">슬라이드 숫자 확인</b>슬라이드에 \(\theta_B = 5.3\)으로 적힌 판이 있는데 \(-0.05 + 5.25 = 5.2\)가 맞아요. \(\pi(A) \approx 0.00003\)도 5.2 로 계산한 값이에요.</div>
+  <div class="note"><span class="hand">이 예제가 보여 주는 것</span>리턴 100 짜리 에피소드 <b>한 번</b>에 정책이 거의 B 로 굳어 버렸어요. G 의 크기가 그대로 업데이트 크기가 되니까 <b>리턴의 크기·분산이 크면 학습이 크게 흔들려요</b>. 이게 뒤에서 baseline 이 필요한 이유예요.</div>
+  <div data-widget="pgsoftmax"></div>
 </section>
 
 <h2 class="part-title"><small>part 2</small>reinforce</h2>
 
-<section class="card" id="pg-alg" data-toc="MC 정책 경사 + 예제">
-  <h2>Policy Gradient Algorithm <span class="ko">MC 기반</span></h2>
-  <span class="slide-ref">p.12 – 13</span>
-<pre class="code"><span class="k">for</span> each episode τ ~ π_θ:
-  <span class="k">for</span> t = 0 to T−1:
-    θ ← θ + α G(τ) ∇_θ log π_θ(A_t|S_t)</pre>
-  <ul><li>\(\nabla_\theta\log\pi_\theta(A_t|S_t)\): 방금 한 행동을 <b>더 자주 하게 만드는 방향</b></li><li>\(G(\tau)\): 그 강화의 <b>세기</b> (리턴이 크면 많이, 음수면 반대로)</li></ul>
-  <h3>예제: 상태 1개, 행동 A/B, α = 0.1, θ = (θ_A, θ_B) = 0</h3>
-  <p>\(\pi_A = e^{\theta_A}/(e^{\theta_A} + e^{\theta_B})\), \(\pi_B = 1 - \pi_A\). 에피소드 1) A, G=1 &nbsp; 2) B, G=100.</p>
-  <div class="eq">\[ \begin{aligned}
-  &1)\ \theta_A \leftarrow 0 + 0.1\times1\times(1-0.5) = 0.05,\quad \theta_B \leftarrow 0 + 0.1\times1\times(-0.5) = -0.05 &&\Rightarrow \pi_A = 0.525,\ \pi_B = 0.475\\
-  &2)\ \theta_A \leftarrow 0.05 + 0.1\times100\times(-0.525) = -5.2,\quad \theta_B \leftarrow -0.05 + 0.1\times100\times(1-0.475) = 5.2 &&\Rightarrow \pi_A \approx 0.00003
-  \end{aligned} \]</div>
-  <div class="fix"><b class="t">슬라이드 숫자 확인</b>13쪽에는 \(\theta_B = 5.3\)으로 적혀 있지만 \(-0.05 + 5.25 = 5.2\)가 맞아요. 결과 \(\pi_A \approx 0.00003\)은 5.2로 계산한 값과 같아요.</div>
-  <div data-widget="pgsoftmax"></div>
-</section>
-
 <section class="card" id="past" data-toc="과거 보상은 빼도 된다">
   <h2>Don’t Let the Past Distract You <span class="ko">\(G(\tau)\) → \(\gamma^t G_t\)</span></h2>
   <span class="slide-ref">p.16</span>
-  <p>시각 \(t\)의 행동은 그 <b>이전</b> 보상에 영향을 줄 수 없어요. \(G(\tau)\)를 \(t\) 이후(\(\gamma^tG_t\))와 이전(\(B_t\))으로 나누면, 이전 부분의 기댓값은 0이에요.</p>
-  <div class="eq">\[ G(\tau) = \underbrace{\sum_{k=t+1}^{T}\gamma^{k-1}r_k}_{\gamma^t G_t} + \underbrace{\sum_{k=1}^{t}\gamma^{k-1}r_k}_{B_t},\qquad \E\big[B_t\nabla_\theta\log\pi_\theta(A_t|S_t)\big] = \E\big[B_t\,\underbrace{\E[\nabla_\theta\log\pi_\theta(A_t|S_t)\mid H_t]}_{=0}\big] = 0 \]</div>
-  <p>핵심 보조정리: \(\E_{a\sim\pi}[\nabla_\theta\log\pi_\theta(a|s)] = \sum_a \pi_\theta(a|s)\frac{\nabla\pi_\theta(a|s)}{\pi_\theta(a|s)} = \nabla_\theta\sum_a\pi_\theta(a|s) = \nabla_\theta 1 = 0\).</p>
-  <div class="label thm"><span class="tag">결과</span> \(\displaystyle \nabla_\theta J(\theta) = \E_{\tau\sim\pi_\theta}\Big[\sum_{t=0}^{T-1}\gamma^t G_t\,\nabla_\theta\log\pi_\theta(A_t|S_t)\Big]\) — 노이즈(과거 보상)가 빠져서 분산이 줄어요.</div>
+  <p>위 알고리즘은 모든 시점에 <b>같은 \(G(\tau)\)</b>(에피소드 전체 리턴)를 곱했어요. 그런데 시각 \(t\)의 행동은 그 <b>이전</b>에 이미 받은 보상을 바꿀 수 없죠. 그래서 \(G(\tau)\)를 둘로 나눠요:</p>
+  <div class="eq">\[ G(\tau) = \underbrace{\sum_{k=t+1}^{T}\gamma^{k-1}r_k}_{\gamma^t G_t\ (t \text{ 이후: 행동의 결과})} + \underbrace{\sum_{k=1}^{t}\gamma^{k-1}r_k}_{B_t\ (t \text{ 이전: 이미 정해진 과거})} \]</div>
+  <p>과거 부분이 기울기에 주는 기여는 기댓값이 0 이에요 (\(H_t\) = 시각 \(t\)까지의 history):</p>
+  <div class="eq">\[ \E\Big[\sum_t B_t\nabla_\theta\log\pi_\theta(A_t|S_t)\Big] = \E\Big[\sum_t B_t\,\underbrace{\E\big[\nabla_\theta\log\pi_\theta(A_t|S_t)\mid H_t\big]}_{=\,0}\Big] = 0 \]</div>
+  <p>왜 0 인가 (score 의 평균은 0):</p>
+  <div class="eq">\[ \E_{a\sim\pi}[\nabla_\theta\log\pi_\theta(a|s)] = \sum_a \pi_\theta(a|s)\frac{\nabla_\theta\pi_\theta(a|s)}{\pi_\theta(a|s)} = \nabla_\theta\sum_a\pi_\theta(a|s) = \nabla_\theta 1 = 0 \]</div>
+  <p class="hint">숫자로 확인: 행동 2개, \(\pi = (0.5, 0.5)\)일 때 \(\theta_A\)에 대한 score 는 A 를 고르면 \(1-0.5 = 0.5\), B 를 고르면 \(-0.5\). 평균 \(0.5\times0.5 + 0.5\times(-0.5) = 0\).</p>
+  <div class="label thm"><span class="tag">결과</span> \(\displaystyle \nabla_\theta J(\theta) = \E_{\tau\sim\pi_\theta}\Big[\sum_{t=0}^{T-1}\gamma^t G_t\,\nabla_\theta\log\pi_\theta(A_t|S_t)\Big]\) — 평균은 그대로인데, 쓸데없는 노이즈(과거 보상)가 빠져서 <b>분산이 줄어요</b>.</div>
 </section>
 
 <section class="card" id="reinforce" data-toc="REINFORCE 알고리즘">
   <h2>REINFORCE <span class="ko">Williams (1992)</span></h2>
-  <span class="slide-ref">p.17</span>
-  <p class="hint">이름의 뜻: REward Increment = Nonnegative Factor × Offset Reinforcement × Characteristic Eligibility (\(\alpha\) × \(G\) × \(\nabla\log\pi\)).</p>
+  <span class="slide-ref">p.14, 17</span>
+  <p class="hint">이름의 뜻: <b>RE</b>ward <b>I</b>ncrement = <b>N</b>onnegative <b>F</b>actor × <b>O</b>ffset <b>R</b>einforcement × <b>C</b>haracteristic <b>E</b>ligibility — 각각 \(\alpha\) × \(G\) × \(\nabla\log\pi\).</p>
 <pre class="code"><span class="k">for</span> each episode τ ~ π_θ:
   <span class="k">for</span> t = 0 to T−1:
-    G ← Σ_{k=t+1}^{T} γ^{k−t−1} R_k          <span class="c"># t 이후 리턴</span>
+    G ← Σ_{k=t+1}^{T} γ^{k−t−1} R_k          <span class="c"># 시각 t 이후의 리턴 G_t</span>
     θ ← θ + α γ^t G ∇_θ log π_θ(A_t|S_t)</pre>
-  <div class="note"><span class="hand">05장 MC와 같은 점</span>에피소드가 끝나야 \(G\)를 알 수 있어요(MC). 그래서 편향은 없지만 <b>분산이 크고</b>, on-policy라 데이터를 한 번 쓰고 버려요.</div>
+  <div class="note"><span class="hand">05장 MC 와 같은 점</span>에피소드가 끝나야 \(G\)를 알 수 있어요(MC). 그래서 편향은 없지만 <b>분산이 크고</b>, on-policy 라 데이터를 한 번 쓰고 버려요. 예제처럼 \(\gamma = 1\)이면 \(\gamma^t = 1\)이라 그냥 \(\theta \leftarrow \theta + \alpha G\nabla\log\pi\).</div>
 </section>
 
-<section class="card" id="frozenlake" data-toc="예: FrozenLake">
-  <h2>FrozenLake Example <span class="ko">상태마다 행동 4개의 θ</span></h2>
-  <span class="slide-ref">p.18 – 22</span>
-  <p>4×4 (0=S, 5·7·11·12=H, 15=G). 행동 L, R, D, U. 보상: 목표 +1, 구멍 −1, 나머지 0. \(\gamma = 1\), \(\alpha = 0.1\). 상태마다 softmax: \(\nabla_{\theta_X}\log\pi_X = 1-\pi_X\), 다른 행동 \(X^-\): \(-\pi_{X^-}\).</p>
-  <h4>에피소드 1: 0 → R → 1 → D → 5 (구멍, −1)</h4>
-  <p>\(\gamma=1\)이라 두 스텝 모두 \(G = -1\). 처음엔 모든 확률 0.25.</p>
-  <div class="eq">\[ \theta_{R|0} \leftarrow 0 + 0.1\times1\times(-1)\times(1-0.25) = -0.075,\quad \theta_{R^-|0} \leftarrow 0 + 0.1\times(-1)\times(-0.25) = 0.025 \]
-  \[ \theta_{D|1} \leftarrow -0.075,\quad \theta_{D^-|1} \leftarrow 0.025 \]</div>
-  <p>→ 상태 0에서 \(\pi_R \approx 0.23\), 나머지 \(\approx 0.26\). 구멍으로 이어진 행동이 덜 뽑혀요.</p>
-  <h4>에피소드 2: 0 → R → 1 → R → … → 목표 (+1)</h4>
-  <div class="eq">\[ \theta_{R|0} \leftarrow -0.075 + 0.1\times1\times(1-0.23) = 0.002,\quad \theta_{R^-|0} \leftarrow 0.025 + 0.1\times(-0.26) = -0.001 \]
-  \[ \theta_{R|1} \leftarrow 0.025 + 0.1\times(1-0.26) = 0.099,\quad \theta_{D|1} \leftarrow -0.075 + 0.1\times(-0.23) = -0.098,\quad \theta_{L|1} = \theta_{U|1} \leftarrow 0.025 - 0.026 = -0.001 \]</div>
+<section class="card" id="frozenlake" data-toc="예: FrozenLake (에피소드 1)">
+  <h2>FrozenLake Example <span class="ko">에피소드 1: 구멍에 빠짐</span></h2>
+  <span class="slide-ref">p.18 – 20</span>
+  <div class="prob"><span class="ptitle">문제 설정 (p.18)</span>
+    <ul style="margin:0">
+      <li>4×4 얼음 호수. 상태 0~15, <b>0 = 시작(S)</b>, <b>15 = 목표(G)</b>, <b>5·7·11·12 = 구멍(H)</b>, 나머지 = 얼음(F)</li>
+      <li>행동 4개: L(←), R(→), D(↓), U(↑)</li>
+      <li>보상: 목표 도착 <b>+1</b>, 구멍에 빠짐 <b>−1</b>, 그 외 0. 할인율 \(\gamma = 1\), 스텝 크기 \(\alpha = 0.1\)</li>
+      <li>상태마다 softmax 정책: \(\pi(X) = \dfrac{\exp\theta_X}{\exp\theta_L + \exp\theta_R + \exp\theta_D + \exp\theta_U}\), \(X\in\{L,R,D,U\}\). 모든 \(\theta = 0\)으로 시작 → 처음엔 모든 확률 0.25</li>
+      <li>Score: \(\nabla_{\theta_X}\log\pi(X) = 1-\pi(X)\), \(\nabla_{\theta_{X^-}}\log\pi(X) = -\pi(X^-)\)</li>
+    </ul></div>
+  <figure class="fig" data-fig="grid" data-n="4" data-kinds="S,F,F,F,F,H,F,H,F,F,F,H,H,F,F,G" data-path="0,1,5" data-show="map"><figcaption>p.18 – 19: 호수 지도. 보라색 = 에피소드 1 경로 0 →R→ 1 →D→ 5(구멍).</figcaption></figure>
+  <div class="sol"><span class="ptitle">풀이 (p.19 – 20)</span>
+    <b>① 리턴 계산.</b> 보상: 0→1 은 0, 1→5(구멍)는 −1. \(\gamma = 1\)이라
+    \(G_0 = 0 + (-1) = -1\), \(G_1 = -1\). 두 스텝 모두 신호가 −1 이에요.<br><br>
+    <b>② t = 0: State = 0, Action = R</b> (그때 확률 모두 0.25)
+    \[ \theta_{R|0} \leftarrow 0 + \underbrace{0.1}_{\alpha}\times\underbrace{1}_{\gamma^0}\times\underbrace{(-1)}_{G}\times\underbrace{(1-0.25)}_{1-\pi(R)} = -0.075, \qquad \theta_{R^-|0} \leftarrow 0 + 0.1\times1\times(-1)\times\underbrace{(-0.25)}_{-\pi(X^-)} = 0.025 \]
+    (\(R^-\) = L, D, U 세 개 모두 0.025)<br>
+    <b>③ t = 1: State = 1, Action = D</b>
+    \[ \theta_{D|1} \leftarrow 0 + 0.1\times1\times(-1)\times(1-0.25) = -0.075, \qquad \theta_{D^-|1} \leftarrow 0 + 0.1\times1\times(-1)\times(-0.25) = 0.025 \]
+    <b>④ 새 확률.</b> 상태 0: \(e^{-0.075} = 0.928\), \(e^{0.025} = 1.025\) → \(\pi_R = 0.928/(0.928 + 3\times1.025) = 0.23\), 나머지 \(1.025/4.004 = 0.26\). 상태 1 은 D 가 0.23, 나머지 0.26.</div>
+  <figure class="fig" data-fig="grid" data-n="4" data-kinds="S,F,F,F,F,H,F,H,F,F,F,H,H,F,F,G" data-theta='{"0":[0.025,-0.075,0.025,0.025],"1":[0.025,0.025,-0.075,0.025]}' data-show="prob"><figcaption>p.20 그림: 에피소드 1 뒤 상태별 행동 확률. 구멍으로 이어진 행동(상태 0 의 R, 상태 1 의 D)이 0.25 → 0.23 으로 줄었어요.</figcaption></figure>
+</section>
+
+<section class="card" id="frozen2" data-toc="예: FrozenLake (에피소드 2)">
+  <h2>FrozenLake Example <span class="ko">에피소드 2: 목표 도착</span></h2>
+  <span class="slide-ref">p.21 – 22</span>
+  <div class="prob"><span class="ptitle">문제 (p.21 – 22 빈칸)</span>에피소드 1 로 바뀐 정책에서 두 번째 에피소드가 경로 0 →R→ 1 →R→ 2 →D→ 6 →D→ 10 →D→ 14 →R→ 15(목표)로 끝났어요. ① State = 0, Action = R 에서 \(\theta_{R|0}, \theta_{R^-|0}\) ② State = 1, Action = R 에서 \(\theta_{R|1}, \theta_{D|1}, \theta_{L|1}, \theta_{U|1}\)을 구하세요.</div>
+  <figure class="fig" data-fig="grid" data-n="4" data-kinds="S,F,F,F,F,H,F,H,F,F,F,H,H,F,F,G" data-path="0,1,2,6,10,14,15" data-show="map"><figcaption>p.21: 에피소드 2 경로 (보라색). 6 스텝 뒤 목표 도착.</figcaption></figure>
+  <div class="sol"><span class="ptitle">풀이</span>
+    <b>① 리턴.</b> 마지막 스텝(14→15)만 +1, 나머지 0. \(\gamma = 1\)이라 모든 시점에서 \(G_t = 1\).<br><br>
+    <b>② State = 0, Action = R.</b> 이번에 쓰는 확률은 <b>에피소드 1 뒤의 값</b>: \(\pi(R|0) = 0.23\), 나머지 0.26. 시작 θ 도 에피소드 1 뒤 값(−0.075, 0.025)이에요.
+    \[ \theta_{R|0} \leftarrow -0.075 + 0.1\times1\times1\times(1-0.23) = -0.075 + 0.077 = 0.002 \]
+    \[ \theta_{R^-|0} \leftarrow 0.025 + 0.1\times1\times1\times(-0.26) = 0.025 - 0.026 = -0.001 \]
+    <b>③ State = 1, Action = R.</b> 상태 1 의 확률: \(\pi(D|1) = 0.23\), \(\pi(R|1) = \pi(L|1) = \pi(U|1) = 0.26\). 시작 θ: D 는 −0.075, 나머지 0.025.
+    \[ \theta_{R|1} \leftarrow 0.025 + 0.1\times(1-0.26) = 0.099,\qquad \theta_{D|1} \leftarrow -0.075 + 0.1\times(-0.23) = -0.098 \]
+    \[ \theta_{L|1} \leftarrow 0.025 + 0.1\times(-0.26) = -0.001,\qquad \theta_{U|1} \leftarrow 0.025 + 0.1\times(-0.26) = -0.001 \]
+    <b>④ 나머지 상태</b> (슬라이드엔 없지만 같은 방식): 2, 6, 10 은 D, 14 는 R 을 골랐고 처음 방문이라 확률 0.25 → 고른 행동 \(0 + 0.1\times0.75 = 0.075\), 나머지 \(0.1\times(-0.25) = -0.025\).<br>
+    <b>⑤ 새 확률.</b> 상태 0 은 0.002 와 −0.001 이라 거의 다시 0.25 씩. 상태 1 은 \(e^{0.099}, e^{-0.098}, e^{-0.001}, e^{-0.001}\) → R 0.28, D 0.23, L 0.25, U 0.25.</div>
+  <figure class="fig" data-fig="grid" data-n="4" data-kinds="S,F,F,F,F,H,F,H,F,F,F,H,H,F,F,G" data-theta='{"0":[-0.001,0.002,-0.001,-0.001],"1":[-0.001,0.099,-0.098,-0.001],"2":[-0.025,-0.025,0.075,-0.025],"6":[-0.025,-0.025,0.075,-0.025],"10":[-0.025,-0.025,0.075,-0.025],"14":[-0.025,0.075,-0.025,-0.025]}' data-show="prob"><figcaption>p.22 그림 (상태 0, 1 은 슬라이드 값과 같음): 에피소드 2 뒤. 상태 0 의 R 은 에피소드 1 에서 깎였다가 다시 회복, 상태 1 의 R 은 목표 쪽이라 0.28 로 커졌어요. 목표까지 간 경로의 행동이 모두 강화(초록)돼요.</figcaption></figure>
+  <div class="note"><span class="hand">읽을 것</span>같은 "상태 0 에서 R" 이 에피소드 1 에선 벌(구멍), 에피소드 2 에선 상(목표)을 받았어요. 한 에피소드 결과로 정책이 이리저리 흔들려요 — MC 정책 경사의 <b>큰 분산</b>.</div>
 </section>
 
 <h2 class="part-title"><small>part 3</small>baseline</h2>
@@ -155,10 +234,17 @@
 <section class="card" id="baseline" data-toc="Baseline: 분산 줄이기">
   <h2>Baseline <span class="ko">절대값 말고 "기대보다 얼마나"</span></h2>
   <span class="slide-ref">p.23 – 24</span>
-  <p>예: 시험 점수. 실제 점수로 칭찬하면 원래 잘하던 학생이 늘 크게 칭찬받아요(분산 466.67). "예상 점수 대비 차이"로 칭찬하면 분산이 32.67로 줄어요.</p>
-  <div class="eq">\[ \E_{x\sim P_\theta}[\nabla_\theta\log P_\theta(x)] = \nabla_\theta\sum_x P_\theta(x) = 0 \;\Rightarrow\; \E\big[b(S_t)\nabla_\theta\log\pi_\theta(A_t|S_t)\big] = 0 \quad (b \text{가 } A_t \text{와 무관하면}) \]
-  \[ \nabla_\theta J(\theta) = \E_{\tau\sim\pi_\theta}\Big[\sum_{t=0}^{T-1}\gamma^t\big(G_t - b(S_t)\big)\nabla_\theta\log\pi_\theta(A_t|S_t)\Big] \]</div>
-  <div class="label"><span class="tag">포인트</span> 상태만의 함수 \(b(S_t)\)를 빼도 <b>기댓값(편향)은 그대로</b>, 분산은 줄어요. 보통 \(b(s) = V(s)\) (상태 가치 추정).</div>
+  <p><b>Baseline</b>: 학습 신호에서 빼 주는 기준값. 결과의 <b>절대 크기</b>가 아니라 <b>기대에서 얼마나 벗어났는지</b>로 배우게 해요.</p>
+  <figure class="fig" data-fig="exam"><figcaption>p.23 그림 다시 그리기: 시험 점수 예. 실제 점수(90, 40, 50)로 칭찬하면 원래 잘하던 A 가 늘 크게 칭찬받아요 — 신호의 분산 466.67. 예상 점수를 빼면 차이(8, −6, 1)만 남아 분산이 32.67 로 줄어요. B 는 40 점이지만 기대(46)보다 못해서 음수.</figcaption></figure>
+  <h4>빼도 되는 이유 (p.24)</h4>
+  <p>score 의 기댓값이 0 이라는 성질(앞 섹션)을 일반 분포 \(P_\theta\)로 다시 쓰면:</p>
+  <div class="eq">\[ \E_{x\sim P_\theta}[\nabla_\theta\log P_\theta(x)] = \sum_x P_\theta(x)\nabla_\theta\log P_\theta(x) = \sum_x\nabla_\theta P_\theta(x) = \nabla_\theta\sum_x P_\theta(x) = \nabla_\theta 1 = 0 \]</div>
+  <p>그래서 행동 \(A_t\)와 무관한 \(b(S_t)\)를 곱한 항도 기댓값이 0 이고, 빼도 기울기의 <b>기댓값은 그대로</b>예요:</p>
+  <div class="eq">\[ \begin{aligned}
+  \nabla_\theta J(\theta) &= \E\Big[\sum_t\gamma^tG_t\nabla_\theta\log\pi_\theta(A_t|S_t)\Big] - \underbrace{\E\Big[\sum_t\gamma^t b(S_t)\nabla_\theta\log\pi_\theta(A_t|S_t)\Big]}_{=\,0 \ (b(S_t) \text{ 는 } A_t \text{ 와 무관})}\\
+  &= \E_{\tau\sim\pi_\theta}\Big[\sum_{t=0}^{T-1}\gamma^t\big(G_t - b(S_t)\big)\nabla_\theta\log\pi_\theta(A_t|S_t)\Big]
+  \end{aligned} \]</div>
+  <div class="label"><span class="tag">포인트</span> 상태만의 함수 \(b(S_t)\)를 빼도 <b>편향 없음(기댓값 동일)</b>, 분산은 줄어요. 보통 \(b(s) = V(s)\) (그 상태의 평소 리턴 추정). 단 \(b\)가 행동 \(A_t\)에 의존하면 안 돼요.</div>
 </section>
 
 <section class="card" id="reinforce-b" data-toc="REINFORCE with baseline">
@@ -167,38 +253,91 @@
 <pre class="code"><span class="k">for</span> each episode τ ~ π_θ:
   <span class="k">for</span> t = 0 to T−1:
     G ← Σ_{k=t+1}^{T} γ^{k−t−1} R_k
-    δ ← G − V(S_t)
-    V(S_t) ← V(S_t) + β δ                  <span class="c"># baseline 도 같이 학습</span>
-    θ ← θ + α γ^t δ ∇_θ log π_θ(A_t|S_t)</pre>
-  <p class="hint">25쪽(과 09장 3쪽)에는 \(V(S_t) \leftarrow \beta\delta\)로 적혀 있는데, 29쪽 예제처럼 \(V(S_t) \leftarrow V(S_t) + \beta\delta\)가 맞아요.</p>
+    δ ← G − V(S_t)                         <span class="c"># 평소(V)보다 얼마나 좋았나</span>
+    V(S_t) ← V(S_t) + β δ                  <span class="c"># baseline 도 MC 로 같이 학습 (β = V 의 스텝 크기)</span>
+    θ ← θ + α γ^t δ ∇_θ log π_θ(A_t|S_t)   <span class="c"># G 대신 δ 를 곱함</span></pre>
+  <p>REINFORCE 와 다른 건 <b>θ 업데이트에 \(G\) 대신 \(\delta = G - V(S_t)\)</b>를 쓰는 것, 그리고 \(V\)를 함께 배우는 것뿐이에요.</p>
+  <p class="hint">25쪽(과 09장 3쪽)에는 \(V(S_t) \leftarrow \beta\delta\)로 적혀 있는데, 29 – 30쪽 예제 계산처럼 \(V(S_t) \leftarrow V(S_t) + \beta\delta\)가 맞아요.</p>
 </section>
 
-<section class="card" id="shortest" data-toc="예: 3×3 최단 경로">
-  <h2>The Shortest Path Example <span class="ko">REINFORCE vs baseline</span></h2>
-  <span class="slide-ref">p.26 – 30</span>
-  <p>3×3 격자 (1 2 3 / 4 5 6 / 7 8 9), 시작 1, 목표 9. 보상: 목표에 도착하는 스텝 0, 나머지 −1. \(\gamma = 1,\ \alpha = 0.1\), baseline은 \(\beta = 0.5\).</p>
+<section class="card" id="shortest" data-toc="예: 3×3 최단 경로 (설정·에피소드 1)">
+  <h2>The Shortest Path Example <span class="ko">설정 + 에피소드 1</span></h2>
+  <span class="slide-ref">p.26 – 27, 29</span>
+  <div class="prob"><span class="ptitle">문제 설정 (p.26)</span>
+    <ul style="margin:0">
+      <li>3×3 격자에서 최단 경로 찾기. 상태 9개, 시작 S(1), 목표 G(9)</li>
+      <li>행동 4개 L, R, D, U. 보상: <b>목표에 도착하는 스텝 0, 그 외 매 스텝 −1</b> (그래서 오래 걸릴수록 리턴이 작아짐)</li>
+      <li>\(\gamma = 1\), \(\alpha = 0.1\), 상태마다 softmax(모든 θ = 0 시작), score 는 FrozenLake 와 같음</li>
+      <li>baseline 버전은 \(V\)를 0 으로 시작, \(\beta = 0.5\)</li>
+    </ul></div>
+  <figure class="fig" data-fig="grid" data-n="3" data-labels="S(1),(2),(3),(4),(5),(6),(7),(8),G(9)" data-path="0,1,4,3,6,7,8" data-show="map"><figcaption>p.27: 에피소드 1 경로 1 →R→ 2 →D→ 5 →L→ 4 →D→ 7 →R→ 8 →R→ 9 (6 스텝, 최단은 4 스텝).</figcaption></figure>
+  <div class="sol"><span class="ptitle">풀이: 에피소드 1 (REINFORCE, p.27)</span>
+    <b>① 리턴.</b> 보상 −1, −1, −1, −1, −1, 0 (마지막 8→9 는 도착이라 0). 각 시점 이후의 합:
+    <div class="tbl-wrap"><table class="t"><thead><tr><th>t</th><th>상태</th><th>행동</th><th class="num">\(G_t\)</th></tr></thead><tbody>
+      <tr><td>0</td><td>1</td><td>R</td><td class="num">−5</td></tr><tr><td>1</td><td>2</td><td>D</td><td class="num">−4</td></tr><tr><td>2</td><td>5</td><td>L</td><td class="num">−3</td></tr><tr><td>3</td><td>4</td><td>D</td><td class="num">−2</td></tr><tr><td>4</td><td>7</td><td>R</td><td class="num">−1</td></tr><tr><td>5</td><td>8</td><td>R</td><td class="num">0</td></tr></tbody></table></div>
+    <b>② 업데이트</b> (처음이라 모든 확률 0.25):
+    \[ \text{1. State=1, R: } \theta_{R|1} \leftarrow 0 + 0.1\times1\times(-5)\times(1-0.25) = -0.375,\quad \theta_{R^-|1} \leftarrow 0 + 0.1\times1\times(-5)\times(-0.25) = 0.125 \]
+    \[ \text{2. State=2, D: } \theta_{D|2} \leftarrow 0.1\times(-4)\times0.75 = -0.3,\quad \theta_{D^-|2} \leftarrow 0.1\times(-4)\times(-0.25) = 0.1 \]
+    \[ \text{3. State=5, L: } \theta_{L|5} \leftarrow 0.1\times(-3)\times0.75 = -0.225,\quad \theta_{L^-|5} \leftarrow 0.1\times(-3)\times(-0.25) = 0.075 \]
+    (상태 4: D −0.15 / 나머지 0.05, 상태 7: R −0.075 / 나머지 0.025, 상태 8: \(G = 0\)이라 변화 없음)<br>
+    <b>③ 새 확률</b> (슬라이드에 적힌 값): \(\pi_{R|1} = 0.168,\ \pi_{R^-|1} = 0.277\) / \(\pi_{D|2} = 0.183,\ \pi_{D^-|2} = 0.272\) / \(\pi_{L|5} = 0.198,\ \pi_{L^-|5} = 0.267\)<br>
+    예) 상태 1: \(\dfrac{e^{-0.375}}{e^{-0.375} + 3e^{0.125}} = \dfrac{0.687}{0.687 + 3.399} = 0.168\)</div>
+  <div class="note"><span class="hand">보상이 전부 음수라서</span>G 가 전부 음수 → 지나온 <b>모든</b> 행동이 깎여요. 좋은 행동(2 에서 D)도 나쁜 행동(5 에서 L)도 같이. 어느 게 좋은지는 "덜 깎인" 정도로만 구분돼요.</div>
+  <div class="sol"><span class="ptitle">baseline 버전 에피소드 1 (p.29)</span>
+    \(V\)가 전부 0 이라 \(\delta = G - 0 = G\) → θ 업데이트는 <b>REINFORCE 와 완전히 같아요</b> (−0.375/0.125, −0.3/0.1, −0.225/0.075).<br>
+    대신 \(V\)가 학습돼요: \(V(S_t) \leftarrow 0 + 0.5\times\delta\)
+    \[ V(1) = 0.5\times(-5) = -2.5,\quad V(2) = -2,\quad V(5) = -1.5,\quad V(4) = -1,\quad V(7) = -0.5,\quad V(8) = 0 \]</div>
+  <figure class="fig" data-fig="grid" data-n="3" data-labels="S(1),(2),(3),(4),(5),(6),(7),(8),G(9)" data-theta='{"0":[0.125,-0.375,0.125,0.125],"1":[0.1,0.1,-0.3,0.1],"4":[-0.225,0.075,0.075,0.075],"3":[0.05,0.05,-0.15,0.05],"6":[0.025,-0.075,0.025,0.025]}' data-show="prob"><figcaption>p.27 오른쪽 X 칸: 에피소드 1 뒤 확률 (두 방법 공통). 지나온 행동이 전부 빨강(감소).</figcaption></figure>
+</section>
+
+<section class="card" id="shortest-r" data-toc="예: 에피소드 2 — REINFORCE">
+  <h2>Episode 2 <span class="ko">REINFORCE</span></h2>
+  <span class="slide-ref">p.28</span>
+  <div class="prob"><span class="ptitle">문제 (p.28 빈칸)</span>에피소드 2 경로가 1 →R→ 2 →D→ 5 →D→ 8 →R→ 9 (최단 4 스텝)일 때 REINFORCE 로 ① State=1, R: \(\theta_{R|1}, \theta_{R^-|1}\) ② State=2, D: \(\theta_{D|2}, \theta_{D^-|2}\) ③ State=5, D: \(\theta_{D|5}, \theta_{L|5}, \theta_{U|5}, \theta_{R|5}\)를 구하세요.</div>
+  <figure class="fig" data-fig="grid" data-n="3" data-labels="S(1),(2),(3),(4),(5),(6),(7),(8),G(9)" data-path="0,1,4,7,8" data-show="map"><figcaption>p.28: 에피소드 2 경로. 보상 −1, −1, −1, 0 → \(G_0 = -3,\ G_1 = -2,\ G_2 = -1,\ G_3 = 0\).</figcaption></figure>
+  <div class="sol"><span class="ptitle">풀이 (신호 = G)</span>
+    확률은 <b>에피소드 1 뒤 값</b>을 써요.<br>
+    <b>1. State=1, R</b> (\(G = -3\), \(\pi_{R|1} = 0.168,\ \pi_{R^-|1} = 0.277\))
+    \[ \theta_{R|1} \leftarrow -0.375 + 0.1\times1\times(-3)\times(1-0.168) = -0.375 - 0.250 = -0.625 \]
+    \[ \theta_{R^-|1} \leftarrow 0.125 + 0.1\times1\times(-3)\times(-0.277) = 0.125 + 0.083 = 0.208 \]
+    <b>2. State=2, D</b> (\(G = -2\), \(\pi_{D|2} = 0.183,\ \pi_{D^-|2} = 0.272\))
+    \[ \theta_{D|2} \leftarrow -0.3 + 0.1\times(-2)\times(1-0.183) = -0.463,\qquad \theta_{D^-|2} \leftarrow 0.1 + 0.1\times(-2)\times(-0.272) = 0.155 \]
+    <b>3. State=5, D</b> (\(G = -1\)). 에피소드 1 에서 L 이 깎였으니 확률이 행동마다 달라요: \(\pi_{L|5} = 0.198\), \(\pi_{D|5} = \pi_{U|5} = \pi_{R|5} = 0.267\)
+    \[ \theta_{D|5} \leftarrow 0.075 + 0.1\times(-1)\times(1-0.267) = 0.002 \]
+    \[ \theta_{L|5} \leftarrow -0.225 + 0.1\times(-1)\times(-0.198) = -0.205,\qquad \theta_{U|5} = \theta_{R|5} \leftarrow 0.075 + 0.1\times(-1)\times(-0.267) = 0.102 \]
+    <b>새 확률</b>: \(\pi_{R|1} = 0.127\), \(\pi_{D|2} = 0.152\), 상태 5: D 0.249, L 0.202, U = R 0.275.</div>
+  <figure class="fig" data-fig="grid" data-n="3" data-labels="S(1),(2),(3),(4),(5),(6),(7),(8),G(9)" data-theta='{"0":[0.208,-0.625,0.208,0.208],"1":[0.1544,0.1544,-0.4635,0.1544],"4":[-0.2052,0.1017,0.0017,0.1017],"3":[0.05,0.05,-0.15,0.05],"6":[0.025,-0.075,0.025,0.025]}' data-show="prob"><figcaption>REINFORCE 에피소드 2 뒤: 최단 경로였는데도 1 의 R, 2 의 D, 5 의 D 가 <b>전부 더 줄었어요</b>(5 의 D: 0.267 → 0.249).</figcaption></figure>
+</section>
+
+<section class="card" id="shortest-b" data-toc="예: 에피소드 2 — with baseline">
+  <h2>Episode 2 <span class="ko">REINFORCE with Baseline</span></h2>
+  <span class="slide-ref">p.30</span>
+  <div class="prob"><span class="ptitle">문제 (p.30 빈칸)</span>같은 에피소드 2 를 baseline 버전으로 업데이트하세요. 에피소드 1 뒤 \(V(1) = -2.5,\ V(2) = -2,\ V(5) = -1.5,\ V(8) = 0\), \(\beta = 0.5\).</div>
+  <div class="sol"><span class="ptitle">풀이 (신호 = δ = G − V)</span>
+    <div class="tbl-wrap"><table class="t"><thead><tr><th>상태</th><th class="num">G</th><th class="num">V (전)</th><th class="num">δ = G − V</th><th>뜻</th><th class="num">V (후) = V + 0.5δ</th></tr></thead><tbody>
+      <tr><td>1</td><td class="num">−3</td><td class="num">−2.5</td><td class="num">−0.5</td><td>평소보다 약간 나쁨</td><td class="num">−2.75</td></tr>
+      <tr><td>2</td><td class="num">−2</td><td class="num">−2</td><td class="num">0</td><td>평소만큼</td><td class="num">−2</td></tr>
+      <tr><td>5</td><td class="num">−1</td><td class="num">−1.5</td><td class="num"><b>+0.5</b></td><td><b>평소보다 좋음</b></td><td class="num">−1.25</td></tr>
+      <tr><td>8</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td>평소만큼</td><td class="num">0</td></tr></tbody></table></div>
+    <b>1. State=1, R</b> (δ = −0.5)
+    \[ \theta_{R|1} \leftarrow -0.375 + 0.1\times1\times(-3+2.5)\times(1-0.168) = -0.375 - 0.042 = -0.417 \]
+    \[ \theta_{R^-|1} \leftarrow 0.125 + 0.1\times1\times(-3+2.5)\times(-0.277) = 0.125 + 0.014 = 0.139 \]
+    <b>2. State=2, D</b> (δ = −2 + 2 = 0) → \(\theta_{D|2} = -0.3,\ \theta_{D^-|2} = 0.1\) <b>변화 없음</b><br>
+    <b>3. State=5, D</b> (δ = −1 + 1.5 = +0.5)
+    \[ \theta_{D|5} \leftarrow 0.075 + 0.1\times1\times(-1+1.5)\times(1-0.267) = 0.112 \]
+    \[ \theta_{L|5} \leftarrow -0.225 + 0.1\times0.5\times(-0.198) = -0.235,\qquad \theta_{U|5} = \theta_{R|5} \leftarrow 0.075 + 0.1\times0.5\times(-0.267) = 0.062 \]
+    <b>새 확률</b>: \(\pi_{R|1} = 0.161,\ \pi_{R^-|1} = 0.28\) / 상태 2 그대로(0.183) / 상태 5: <b>D 0.277</b>, L 0.196, U = R 0.264.</div>
+  <figure class="fig" data-fig="grid" data-n="3" data-labels="S(1),(2),(3),(4),(5),(6),(7),(8),G(9)" data-theta='{"0":[0.1389,-0.4166,0.1389,0.1389],"1":[0.1,0.1,-0.3,0.1],"4":[-0.2349,0.0617,0.1117,0.0617],"3":[0.05,0.05,-0.15,0.05],"6":[0.025,-0.075,0.025,0.025]}' data-show="prob"><figcaption>baseline 에피소드 2 뒤: 상태 5 의 D(목표 쪽 최단)가 0.267 → <b>0.277 로 커졌어요</b>(초록). REINFORCE 에선 0.249 로 줄었던 행동이에요.</figcaption></figure>
+  <div class="fix"><b class="t">슬라이드 숫자 확인</b>30쪽 상태 1 줄은 식은 \((-3 + 2.5)\)로 맞게 쓰고 결과만 앞 슬라이드(REINFORCE) 값 \(-0.625,\ 0.208\)이 복사돼 있어요. 계산하면 \(-0.417,\ 0.139\)이고, 이 값으로 구한 \(\pi_{R|1} = 0.161\)이 슬라이드에 적힌 확률과 일치해요.</div>
   <div class="tbl-wrap"><table class="t">
-    <thead><tr><th></th><th>경로</th><th>각 상태의 G</th></tr></thead>
+    <thead><tr><th>에피소드 2</th><th>REINFORCE (신호 G)</th><th>with baseline (신호 δ)</th></tr></thead>
     <tbody>
-      <tr><td>에피소드 1</td><td>1 →R 2 →D 5 →L 4 →D 7 →R 8 →R 9</td><td>G(1) = −5, G(2) = −4, G(5) = −3, …</td></tr>
-      <tr><td>에피소드 2</td><td>1 →R 2 →D 5 →D 8 →R 9</td><td>G(1) = −3, G(2) = −2, G(5) = −1, G(8) = 0</td></tr>
+      <tr><td>1, R</td><td>G = −3 → θ −0.375 → −0.625 (크게 감소)</td><td>δ = −0.5 → −0.417 (조금 감소)</td></tr>
+      <tr><td>2, D</td><td>G = −2 → −0.463 (감소)</td><td>δ = 0 → 변화 없음</td></tr>
+      <tr><td>5, D (좋은 행동)</td><td>G = −1 → 0.002, <b>벌</b></td><td>δ = +0.5 → 0.112, <b>상</b></td></tr>
     </tbody>
   </table></div>
-  <h4>에피소드 1 (REINFORCE와 baseline이 같음: V = 0에서 시작)</h4>
-  <div class="eq">\[ \theta_{R|1} \leftarrow 0 + 0.1\times(-5)\times(1-0.25) = -0.375,\quad \theta_{R^-|1} \leftarrow 0.1\times(-5)\times(-0.25) = 0.125 \]
-  \[ \theta_{D|2} = -0.3,\ \theta_{D^-|2} = 0.1;\qquad \theta_{L|5} = -0.225,\ \theta_{L^-|5} = 0.075 \]</div>
-  <p>baseline: \(V(1) = 0.5\times(-5) = -2.5\), \(V(2) = -2\), \(V(5) = -1.5\).</p>
-  <h4>에피소드 2</h4>
-  <div class="tbl-wrap"><table class="t">
-    <thead><tr><th>상태·행동</th><th>REINFORCE (신호 = G)</th><th>with baseline (신호 = δ = G − V)</th></tr></thead>
-    <tbody>
-      <tr><td>1, R (\(\pi_R = 0.168\))</td><td>G = −3: \(\theta_{R|1} = -0.375 + 0.1(-3)(0.832) = -0.625\)</td><td>δ = −3 + 2.5 = −0.5: \(\theta_{R|1} = -0.375 + 0.1(-0.5)(0.832) = \mathbf{-0.417}\), 나머지 \(0.125 + 0.1(-0.5)(-0.277) = \mathbf{0.139}\)</td></tr>
-      <tr><td>2, D (\(\pi_D = 0.183\))</td><td>G = −2: \(\theta_{D|2} = -0.463\), 나머지 0.155</td><td>δ = −2 + 2 = 0: <b>변화 없음</b> (−0.3, 0.1)</td></tr>
-      <tr><td>5, D (\(\pi_D = 0.267\))</td><td>G = −1: \(\theta_{D|5} = 0.075 + 0.1(-1)(0.733) = 0.002\) — 좋은 행동인데 <b>벌을 받음</b></td><td>δ = −1 + 1.5 = +0.5: \(\theta_{D|5} = 0.112\) — <b>상을 받음</b></td></tr>
-    </tbody>
-  </table></div>
-  <div class="fix"><b class="t">슬라이드 숫자 확인</b>30쪽 baseline 표의 상태 1 줄은 \(-0.625,\ 0.208\)로 앞 슬라이드(REINFORCE) 값이 그대로 복사된 것 같아요. \(\delta = -0.5\)로 계산하면 \(-0.417,\ 0.139\)이고, 이 값으로 구한 \(\pi_R(1) = 0.161\)이 슬라이드에 적힌 확률과 일치해요.</div>
-  <div class="note"><span class="hand">baseline의 효과</span>보상이 전부 음수라 REINFORCE는 <b>모든</b> 행동을 깎아요. 상태 5에서 D(목표 쪽 최단)도 벌을 받죠. baseline은 "평소보다 나았나?"로 보니까 D를 강화해요 → 같은 방향을 더 적은 분산으로.</div>
+  <div class="note"><span class="hand">baseline 의 효과</span>REINFORCE 는 보상이 전부 음수라 <b>무조건</b> 깎아요. baseline 은 "평소(V)보다 나았나?"로 판단해서, 최단 경로 쪽 행동(5 에서 D)은 올리고 평소만큼이면(2 에서 D) 건드리지 않아요. 기댓값은 같고 신호의 흔들림(분산)이 줄어요.</div>
   <div data-widget="pggrid" data-mode="reinforce"></div>
 </section>
 
@@ -206,8 +345,8 @@
   <h2>Advantages of Policy-based RL <span class="ko">장단점</span></h2>
   <span class="slide-ref">p.31</span>
   <div class="cols">
-    <div class="box"><h4>장점</h4><ul><li>수렴 성질이 더 좋음 (θ가 조금 바뀌면 정책도 조금 바뀜)</li><li>고차원·<b>연속 행동</b>에 효과적 (max 계산 불필요)</li><li><b>확률적 정책</b>을 배울 수 있음</li></ul></div>
-    <div class="box"><h4>단점</h4><ul><li>전역 최적이 아니라 <b>국소 최적</b>으로 수렴하기 쉬움</li><li>정책 평가가 비효율적이고 <b>분산이 큼</b> (on-policy, MC)</li></ul></div>
+    <div class="box"><h4>장점</h4><ul><li><b>수렴 성질이 더 좋음</b> (θ가 조금 바뀌면 정책도 조금 바뀜. greedy 는 Q 가 살짝 바뀌어도 행동이 확 바뀔 수 있음)</li><li>고차원·<b>연속 행동</b>에 효과적 (\(\max_a\) 계산이 필요 없음)</li><li><b>확률적 정책</b>을 배울 수 있음 (가위바위보처럼 섞어야 이기는 경우)</li></ul></div>
+    <div class="box"><h4>단점</h4><ul><li>전역 최적이 아니라 <b>국소 최적</b>으로 수렴하기 쉬움 (경사 상승이라서)</li><li>정책 평가가 비효율적이고 <b>분산이 큼</b> (on-policy, MC — 위 예제에서 본 흔들림)</li></ul></div>
   </div>
   <p>→ 분산 문제를 MC 대신 <b>부트스트래핑하는 critic</b>으로 줄이는 게 09장 Actor-Critic.</p>
 </section>

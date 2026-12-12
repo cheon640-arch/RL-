@@ -8,10 +8,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,400..700,0..100,0..1&family=Gaegu:wght@400;700&family=Geist:wght@400;500&family=Gowun+Dodum&family=JetBrains+Mono&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
-<link rel="stylesheet" href="assets/style.css?v=2">
+<link rel="stylesheet" href="assets/style.css?v=4">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
-<script defer src="assets/app.js"></script>
+<script defer src="assets/app.js?v=2"></script>
+<script defer src="assets/figs.js?v=2"></script>
 <script defer src="assets/widgets.js"></script>
 <script defer src="assets/widgets2.js?v=4"></script>
 <script defer src="assets/anim.js"></script>
@@ -37,8 +38,14 @@
 
 <section class="card tint" id="large" data-toc="큰 문제와 VFA">
   <h2>Large-Scale RL <span class="ko">표로는 안 되는 문제</span></h2>
-  <span class="slide-ref">p.3 – 4</span>
-  <p>체스 \(10^{123}\)개 상태, 바둑 \(10^{170}\)개, 헬리콥터(연속 상태), 로봇(현실 세계).</p>
+  <span class="slide-ref">p.2 – 4</span>
+  <div class="prob"><span class="ptitle">p.2 빈칸: Model-Free RL 정리</span>
+    <div class="tbl-wrap"><table class="t"><thead><tr><th></th><th>배운 방법</th><th>지금까지의 저장 방식</th></tr></thead><tbody>
+      <tr><td>Value-based</td><td>MC 제어, SARSA, Q-learning (05~06장)</td><td>\(V(s)\)나 \(Q(s,a)\)를 <b>표</b>에 한 칸씩</td></tr>
+      <tr><td>Policy-based</td><td>REINFORCE (± baseline) (08장)</td><td>\(\pi_\theta\) — 예제는 상태마다 θ 를 둔 <b>표형 softmax</b></td></tr>
+      <tr><td>Actor-critic</td><td>one-step AC (09장)</td><td>정책 θ + 가치 V, 둘 다 표</td></tr></tbody></table></div>
+    → 이 장의 질문: 상태가 너무 많으면 이 "표"를 어떻게 하나?</div>
+  <p><b>Large-scale RL (p.3)</b>: 체스 \(10^{123}\)개 상태, 바둑 \(10^{170}\)개, 헬리콥터(연속 상태), 로봇(현실 세계).</p>
   <div class="cols">
     <div class="box"><h4>지금까지: lookup table</h4><p>상태마다 \(V(s)\), 상태-행동마다 \(Q(s,a)\) 한 칸씩.<br>문제: ① 메모리에 다 못 담음 ② 상태 하나하나 따로 배우면 너무 느림</p></div>
     <div class="box"><h4>해결: function approximation</h4><p>\(v_w(s) \approx v_\pi(s)\), \(q_w(s,a) \approx q_\pi(s,a)\)<br>본 상태에서 <b>못 본 상태로 일반화</b>, \(w\)를 MC나 TD로 업데이트</p></div>
@@ -65,9 +72,12 @@
 <section class="card" id="sgd" data-toc="SGD로 가치 근사">
   <h2>Approximate Values by SGD <span class="ko">평균제곱오차 줄이기</span></h2>
   <span class="slide-ref">p.9 – 10</span>
+  <p><b>Gradient Descent 복습 (p.9)</b>: 미분 가능한 \(J(w)\)의 기울기 \(\nabla_wJ(w) = \big(\partial J/\partial w_1, \dots, \partial J/\partial w_n\big)^T\). 국소 최소를 찾으려고 \(w\)를 음의 기울기 방향으로: \(\Delta w = -\tfrac12\alpha\nabla_wJ(w)\) (07장과 같고, ½ 은 아래 제곱의 2 를 지우려는 상수).</p>
   <div class="eq">\[ J(w) = \E_{S\sim d}\big[(v_\pi(S) - v_w(S))^2\big] \]
   \[ \Delta w = -\tfrac12\alpha\nabla_w J(w) = \alpha\,\E\big[(v_\pi(S) - v_w(S))\nabla_w v_w(S)\big] \qquad \text{(SGD: } \Delta w = \alpha(G_t - v_w(S_t))\nabla_w v_w(S_t)) \]</div>
-  <p>\(d\): 상태 분포(보통 정책과 환경이 만드는 방문 분포). \(\tfrac12\)은 제곱을 미분할 때 나오는 2를 없애려고 붙인 상수.</p>
+  <p>\(d\): 상태 분포(보통 정책과 환경이 만드는 방문 분포). 기울기를 직접 계산하면:</p>
+  <div class="eq">\[ \nabla_wJ(w) = \E\big[2(v_\pi(S) - v_w(S))\cdot(-\nabla_wv_w(S))\big] \;\Rightarrow\; -\tfrac12\alpha\nabla_wJ(w) = \alpha\,\E\big[(v_\pi(S) - v_w(S))\nabla_wv_w(S)\big] \]</div>
+  <p>SGD 는 기댓값 대신 방문한 상태 하나로: \(\Delta w = \alpha(v_\pi(S_t) - v_w(S_t))\nabla_wv_w(S_t)\). 진짜 \(v_\pi(S_t)\)는 모르니 <b>MC 리턴 \(G_t\)</b>(그 샘플)를 대신 넣어요: \(\Delta w = \alpha(G_t - v_w(S_t))\nabla_wv_w(S_t)\).</p>
   <div class="note"><span class="hand">진짜 \(v_\pi\)를 모르잖아?</span>MC 리턴 \(G_t\)는 \(v_\pi(S_t)\)의 <b>불편 샘플</b>이라 대신 넣어요. TD에서는 \(R + \gamma v_w(S')\)를 넣고요(아래).</div>
 </section>
 
@@ -77,7 +87,9 @@
   <p>상태를 특징 벡터로: \(\mathbf x(s) = (x_1(s), \dots, x_n(s))^T\), 줄여서 \(\mathbf x_t = \mathbf x(S_t)\). 예: 로봇과 랜드마크의 거리, 주가 추세, 체스 말 배치.</p>
   <div class="eq">\[ v_w(s) = w^T\mathbf x(s) = \sum_{j=1}^n x_j(s)w_j, \qquad J(w) = \E\big[(v_\pi(S) - w^T\mathbf x(S))^2\big] \text{ 는 } w \text{에 대한 2차식} \]
   \[ \nabla_w v_w(S_t) = \mathbf x_t \;\Rightarrow\; \Delta w = \alpha\big(v_\pi(S_t) - v_w(S_t)\big)\mathbf x_t \]</div>
-  <ul><li>2차식이라 SGD가 <b>전역 최적</b>으로 수렴.</li><li>테이블은 선형의 특수한 경우: 원-핫 특징 \(\mathbf x(s) = (0,\dots,1,\dots,0)\)이면 \(w_s = V(s)\).</li></ul>
+  <ul><li>2차식(그릇 모양)이라 SGD가 <b>전역 최적</b>으로 수렴.</li><li>업데이트 = <b>step-size × prediction error × feature vector</b>.</li><li>테이블은 선형의 특수한 경우: 원-핫 특징 \(\mathbf x(s) = (0,\dots,1,\dots,0)\)이면 \(v_w(s) = w_s\)이고 업데이트 \(w_s \leftarrow w_s + \alpha(\text{target} - w_s)\) — 05~06장 표 업데이트와 똑같아요.</li></ul>
+  <div class="prob"><span class="ptitle">미니 예제: 특징으로 가치 계산</span>로봇의 상태를 특징 \(\mathbf x(s) = (\text{랜드마크까지 거리},\ \text{배터리},\ 1)\)로 나타내고 \(w = (-0.5,\ 2,\ 1)\)이라 하자. 거리 4, 배터리 0.5 인 상태의 가치는?</div>
+  <div class="sol"><span class="ptitle">풀이</span>\(v_w(s) = w^T\mathbf x(s) = (-0.5)(4) + 2(0.5) + 1(1) = -2 + 1 + 1 = 0\). 같은 \(w\) 하나로 <b>처음 보는 상태</b>(거리 3, 배터리 0.9 → \(-1.5 + 1.8 + 1 = 1.3\))의 가치도 바로 나와요 = 일반화.</div>
 </section>
 
 <section class="card" id="incremental" data-toc="MC · TD · TD(λ) 타깃">
@@ -93,10 +105,18 @@
     </tbody>
   </table></div>
   <div class="label"><span class="tag">semi-gradient</span> TD의 손실 \(J(w) = \E[(R + \gamma v_w(S') - v_w(S))^2]\)에서 <b>타깃 쪽 \(v_w(S')\)도 \(w\)에 의존</b>하지만, 그 부분은 미분하지 않고 \(\nabla v_w(S)\)만 써요. 그래서 "반쪽 기울기(semi-gradient)".</div>
-  <h4>손계산 (아래 위젯 기본값)</h4>
-  <p>\(w = (0.5, -0.2, 1)\), \(\mathbf x(S) = (1,0,1)\), \(\mathbf x(S') = (0,1,1)\), \(R=1,\ \gamma=0.9,\ \alpha=0.1\).</p>
-  <div class="eq">\[ v_w(S) = 1.5,\ v_w(S') = 0.8,\ \delta = 1 + 0.9(0.8) - 1.5 = 0.22 \;\Rightarrow\; w \leftarrow w + 0.1(0.22)(1,0,1) = (0.522, -0.2, 1.022) \]</div>
-  <p>MC로 \(G = 3\)이었다면: 오차 \(3 - 1.5 = 1.5\) → \(w \leftarrow (0.65, -0.2, 1.15)\). 특징이 0인 성분(\(w_2\))은 안 바뀌어요.</p>
+  <div class="cols">
+    <div class="box"><h4>MC = "지도학습" (p.15)</h4><p>\(G_t\)는 \(v_\pi(S_t)\)의 <b>불편(unbiased)</b> 샘플. 훈련 데이터 \(\{(S_0, G_0), \dots, (S_t, G_t)\}\)에 회귀하는 것과 같아요. 선형이면 전역 최적, 비선형이어도 (국소 최적으로) 수렴.</p></div>
+    <div class="box"><h4>TD = "움직이는 과녁" (p.16)</h4><p>\(R_{t+1} + \gamma v_w(S_{t+1})\)는 \(v_\pi(S_t)\)의 <b>편향된</b> 샘플. 데이터 \(\{(S_0, R_1 + \gamma v_w(S_1)), \dots\}\)의 정답이 <b>\(w\)에 따라 바뀌어요</b> → 비정상(non-stationary) 회귀.</p></div>
+  </div>
+  <div class="prob"><span class="ptitle">손계산 예제 (아래 위젯 기본값)</span>선형 근사 \(v_w(s) = w^T\mathbf x(s)\), 현재 \(w = (0.5, -0.2, 1)\). 상태 \(S\)의 특징 \(\mathbf x(S) = (1,0,1)\)에서 보상 \(R = 1\)을 받고 \(\mathbf x(S') = (0,1,1)\)인 \(S'\)로 갔어요. \(\gamma = 0.9\), \(\alpha = 0.1\). ① semi-gradient TD(0) 업데이트 뒤 \(w\)는? ② 같은 상태에서 MC 리턴이 \(G = 3\)이었다면 MC 업데이트 뒤 \(w\)는?</div>
+  <div class="sol"><span class="ptitle">풀이</span>
+    <b>가치 계산</b>: \(v_w(S) = 0.5(1) + (-0.2)(0) + 1(1) = 1.5\), \(v_w(S') = 0.5(0) + (-0.2)(1) + 1(1) = 0.8\).<br>
+    <b>① TD</b>: \(\delta = R + \gamma v_w(S') - v_w(S) = 1 + 0.9(0.8) - 1.5 = 0.22\).
+    \[ w \leftarrow w + \alpha\,\delta\,\mathbf x(S) = (0.5, -0.2, 1) + 0.1(0.22)(1, 0, 1) = (0.522,\ -0.2,\ 1.022) \]
+    <b>② MC</b>: 오차 \(G - v_w(S) = 3 - 1.5 = 1.5\).
+    \[ w \leftarrow (0.5, -0.2, 1) + 0.1(1.5)(1, 0, 1) = (0.65,\ -0.2,\ 1.15) \]
+    특징이 0 인 성분(\(w_2\))은 둘 다 안 바뀌어요. 기울기 \(\nabla_wv_w(S) = \mathbf x(S)\)에서 그 자리가 0 이니까요. TD 에서 \(v_w(S')\)도 \(w\)에 의존하지만 미분하지 않았어요(semi-gradient).</div>
   <div data-widget="lintd"></div>
 </section>
 
@@ -118,6 +138,7 @@
   <h2>Control with VFA <span class="ko">\(q_w \approx q_\pi\) + ε-greedy</span></h2>
   <span class="slide-ref">p.19 – 22</span>
   <p>정책 평가: 근사 \(q_w \approx q_\pi\) / 정책 개선: ε-greedy. (GPI 그대로, 표만 함수로)</p>
+  <figure class="fig" data-fig="gpi"><figcaption>p.19 그림 다시 그리기: 평가(위 선, \(q_w\)를 \(q_\pi\)에 맞추기)와 개선(아래 선, ε-greedy) 사이를 오가며 \(q_*\) 근처로. 근사라서 평가 선에 정확히 닿지는 않아요.</figcaption></figure>
   <div class="cols">
     <div class="box"><h4>Method 1: action-in</h4><div class="eq">\[ q_w(s,a) = \mathbf x(s,a)^Tw \]
     \[ \Delta w = \alpha(q_\pi(s,a) - q_w(s,a))\,\mathbf x(s,a) \]</div><p>상태+행동을 함께 특징으로 넣음. 같은 <b>가중치</b>를 공유. 연속 행동에 쉬움.</p></div>
@@ -125,7 +146,11 @@
     \[ q_w(s,a) = \mathbf x(s)^Tw_a \ (w_a = a\text{번째 행}) \]
     \[ \Delta w_a = \alpha(q_\pi(s,a) - q_w(s,a))\mathbf x(s),\ \Delta w_b = 0\ (b\ne a) \]</div><p>상태만 넣고 행동 수만큼 출력. 같은 <b>특징</b>을 공유. 작은 이산 행동에 흔함(DQN).</p></div>
   </div>
-  <p>행렬로: \(\Delta W = \alpha(q_\pi(s,a) - q_w(s,a))\,\mathbf i_a\mathbf x(s)^T\), \(\mathbf i_a\) = \(a\)번째만 1인 원-핫. 일반적으로 어느 쪽이 낫다고 할 수는 없어요.</p>
+  <p>행렬로: \(\Delta W = \alpha(q_\pi(s,a) - q_w(s,a))\,\mathbf i_a\mathbf x(s)^T\), \(\mathbf i_a = (0,\dots,0,1,0,\dots,0)\) (\(\mathbf i_a[a] = 1\), 나머지 0). 일반적으로 어느 쪽이 낫다고 할 수는 없어요 (p.22). 연속 행동이면 action-in 이 쉽고, 작은 이산 행동이면 action-out 이 흔해요(DQN).</p>
+  <div class="prob"><span class="ptitle">미니 예제: action-out 업데이트</span>행동 2개, \(\mathbf x(s) = (1, 2)\), \(W = \begin{pmatrix}0.1 & 0.2\\ 0.3 & 0\end{pmatrix}\) (1행 = 행동 1, 2행 = 행동 2). 행동 1 을 했고 타깃이 1, \(\alpha = 0.1\)일 때 새 \(W\)는?</div>
+  <div class="sol"><span class="ptitle">풀이</span>\(\mathbf q_w(s) = W\mathbf x(s) = (0.1 + 0.4,\ 0.3 + 0) = (0.5,\ 0.3)\). 오차 \(1 - 0.5 = 0.5\).
+    \(\Delta w_1 = 0.1\times0.5\times(1, 2) = (0.05, 0.1)\), \(\Delta w_2 = 0\) (안 한 행동의 행은 그대로).
+    \[ W \leftarrow \begin{pmatrix}0.15 & 0.3\\ 0.3 & 0\end{pmatrix},\qquad \mathbf q_w(s) = (0.75,\ 0.3) \]</div>
 </section>
 
 <section class="card" id="sarsa" data-toc="Episodic semi-gradient SARSA">
@@ -160,15 +185,31 @@
   <h2>TD Is Not a Gradient <span class="ko">그래서 발산할 수도</span></h2>
   <span class="slide-ref">p.29 – 31</span>
   <p>TD 업데이트 \(w \leftarrow w + \alpha(r + \gamma v_w(s') - v_w(s))\nabla v_w(s)\)는 어떤 함수의 진짜 기울기가 아니에요. 확률적 근사(stochastic approximation)의 한 종류일 뿐 — SGD는 (조건만 맞으면) 항상 수렴하지만 <b>TD는 아닐 수 있어요</b>.</p>
-  <h4>예제: 특징 \(x = 1\) 상태 → \(x = 2\) 상태, 보상 0 (\(v = w\) → \(v = 2w\))</h4>
+  <h4>예제 (p.30): 특징 \(x = 1\) 상태 → \(x = 2\) 상태, 보상 0</h4>
+  <figure class="fig" data-fig="chain" data-variant="two"><figcaption>p.30 그림: 가중치 하나 \(w\)를 두 상태가 공유. 왼쪽 가치는 \(w\), 오른쪽은 \(2w\). 진짜 가치는 둘 다 0 (보상이 0 뿐이라).</figcaption></figure>
   <div class="eq">\[ w_{t+1} = w_t + \alpha_t\big(0 + \gamma\cdot 2w_t - w_t\big)\cdot 1 = \big(1 + \alpha_t(2\gamma - 1)\big)w_t \]</div>
-  <p>왼쪽 상태만 계속 업데이트(off-policy처럼)하면, \(w_t > 0\)이고 \(\gamma > \tfrac12\)일 때 \(w_{t+1} > w_t\) → \(w_t \to \infty\). 진짜 값은 0인데!</p>
+  <p>(\(\nabla v(s) = x(s) = 1\), \(r = 0\), \(v(s') = 2w_t\) 대입) 왼쪽 상태만 계속 업데이트(off-policy처럼)하면, \(w_t > 0\)이고 \(\gamma > \tfrac12\)일 때 \(w_{t+1} > w_t\) → \(\lim_{t\to\infty}w_t = \infty\). 진짜 값은 0인데!</p>
+  <div class="sol"><span class="ptitle">숫자로 (α = 0.1, w₀ = 1)</span>
+    \(\gamma = 0.9\): 배수 \(1 + 0.1(1.8 - 1) = 1.08\) → \(w = 1,\ 1.08,\ 1.166,\ 1.260,\ \dots\), 50 번 뒤 \(1.08^{50} \approx 46.9\) (발산).<br>
+    \(\gamma = 0.4\): 배수 \(1 + 0.1(0.8 - 1) = 0.98\) → \(w\)가 0 으로 줄어요 (수렴).</div>
   <div class="label"><span class="tag">deadly triad</span> <b>부트스트래핑 + off-policy 학습 + 함수 근사</b>를 함께 쓰면 발산할 수 있어요.</div>
 </section>
 
 <section class="card" id="triad" data-toc="Deadly triad 세 가지 처방">
   <h2>Deadly Triad <span class="ko">하나만 빼면 괜찮아진다</span></h2>
   <span class="slide-ref">p.32 – 34</span>
+  <p>같은 예제에서 triad 중 하나씩만 바꿔 봐요. 오른쪽 상태 뒤에 종료 상태(\(v = 0\))를 붙였어요.</p>
+  <figure class="fig" data-fig="chain" data-variant="term"><figcaption>p.32 / 34 그림: x = 1 → x = 2 → 종료. 보상은 모두 0.</figcaption></figure>
+  <div class="sol"><span class="ptitle">① on-policy 로 에피소드 전체 업데이트 (p.32)</span>
+    에피소드 하나에서 두 상태를 모두 방문하니 두 업데이트를 더해요:
+    \[ \Delta w = \underbrace{\alpha(0 + \gamma\cdot2w - w)\cdot1}_{\text{왼쪽: } x = 1} + \underbrace{\alpha(0 + \gamma\cdot0 - 2w)\cdot2}_{\text{오른쪽: } x = 2,\ \text{다음은 종료}} = \alpha(2\gamma - 1 - 4)w = \alpha(2\gamma - 5)w \]
+    \(\gamma\in[0,1]\)이면 \(2\gamma - 5 \le -3 < 0\) → 항상 줄어서 \(w \to 0\) (여기선 최적). 예) \(\alpha = 0.1,\ \gamma = 0.9\): \(w \leftarrow w(1 - 0.32) = 0.68w\).</div>
+  <figure class="fig" data-fig="chain" data-variant="tab"><figcaption>p.33 그림: 특징을 tabular(원-핫)로 바꾸면 상태마다 자기 가중치 \(w[0], w[1]\).</figcaption></figure>
+  <div class="sol"><span class="ptitle">② tabular 특징 (p.33)</span>
+    왼쪽만 업데이트: \(w[0] \leftarrow w[0] + \alpha(\gamma w[1] - w[0])\) → \(w[0]\)은 \(\gamma w[1]\)으로 수렴, \(w[1]\)은 안 건드리니 초기값 그대로. 그냥 회귀라 답이 최적이 아닐 수는 있어도 <b>발산은 없어요</b>. (\(w[0]\)을 고쳐도 \(w[1]\)이 같이 커지지 않으니까)</div>
+  <div class="sol"><span class="ptitle">③ multi-step 리턴 (p.34), 왼쪽만 업데이트</span>
+    \[ \Delta w = \alpha\big(r + \gamma[(1-\lambda)v(s') + \lambda(r' + v(s''))] - v(s)\big) = \alpha\big(\gamma(1-\lambda)2w - w\big) = \alpha\big(2\gamma(1-\lambda) - 1\big)w \quad (r = r' = v(s'') = 0) \]
+    배수가 음수 ⇔ \(2\gamma(1-\lambda) < 1\) ⇔ \(\lambda > 1 - \dfrac{1}{2\gamma}\). 예) \(\gamma = 0.9\)면 \(\lambda > 0.444\)일 때 수렴. 부트스트래핑을 줄일수록(λ → 1 = MC) 안전.</div>
   <div class="tbl-wrap"><table class="t">
     <thead><tr><th>바꾼 것</th><th>업데이트</th><th>결과</th></tr></thead>
     <tbody>
@@ -234,6 +275,10 @@
     A⁻¹ ← A⁻¹ − (A⁻¹ x) vᵀ / (1 + vᵀ x)
     b ← b + r x;   w ← A⁻¹ b
     s ← s′;  x ← x′</pre>
+  <div class="prob"><span class="ptitle">미니 예제: LSTD 한 에피소드</span>발산 예제 체인(x = 1 → x = 2 → 종료, 종료 특징 0)에서 보상이 \(r_1 = 0\), \(r_2 = 1\)이고 \(\gamma = 1\)이다. 이 에피소드 하나로 \(w_{LSTD}\)는?</div>
+  <div class="sol"><span class="ptitle">풀이</span>
+    \(A = \sum_i x_i(x_i - \gamma x_{i+1}) = 1\cdot(1 - 2) + 2\cdot(2 - 0) = -1 + 4 = 3\), \(b = \sum_i R_{i+1}x_i = 0\cdot1 + 1\cdot2 = 2\).
+    \(w = A^{-1}b = 2/3\) → \(v(\text{왼쪽}) = 0.667,\ v(\text{오른쪽}) = 1.333\). (진짜 가치는 둘 다 1 이지만 가중치 하나로는 둘 다 맞출 수 없어서 타협한 값. 반복 업데이트 없이 한 번에 TD 고정점을 계산해요.)</div>
   <ul><li>극한에서 LSTD와 TD는 <b>같은 고정점</b>.</li><li>확장: LSTD(λ) (multi-step), LSTDQ (행동가치), LSPI (최소제곱 정책 반복).</li></ul>
 </section>
 
