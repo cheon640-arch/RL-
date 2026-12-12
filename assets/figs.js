@@ -47,11 +47,11 @@
     s += `<text x="${X(0)}" y="${Y(0) + 5}" font-size="15" text-anchor="middle">★</text>`;
     const nice = r => [1, 2, 2.5, 5, 10].find(c => c >= r) || 10;
     const sx = nice((xr[1] - xr[0]) / 8), sy = nice((yr[1] - yr[0]) / 4);
-    for (let v = Math.ceil(xr[0] / sx) * sx; v <= xr[1] + 1e-9; v += sx) s += T(X(v), H - pad + 14, +v.toFixed(1), { fs: 10, c: C.mute });
+    for (let v = Math.ceil(xr[0] / sx) * sx; v <= xr[1] + 1e-9; v += sx) if (Math.abs(v - xr[0]) > 1e-9) s += T(X(v), H - pad + 14, +v.toFixed(1), { fs: 10, c: C.mute });
     for (let v = Math.ceil(yr[0] / sy) * sy; v <= yr[1] + 1e-9; v += sy) s += T(pad - 6, Y(v) + 3, +v.toFixed(1), { fs: 10, c: C.mute, a: 'end' });
     s += T((W + pad) / 2, H - 4, 'x₁', { fs: 11, it: 1 });
     if (title) s += T((W + pad) / 2, 26, title, { fs: 13, w: 700 });
-    (legend || paths.filter(p => p.name)).forEach((p, i) => { s += `<rect x="${W - 150}" y="${16 + i * 16}" width="12" height="3" fill="${p.col}"/>` + T(W - 132, 21 + i * 16, p.name, { fs: 11, a: 'start' }); });
+    (legend || paths.filter(p => p.name)).forEach((p, i) => { s += `<rect x="${W - 196}" y="${16 + i * 16}" width="12" height="3" fill="${p.col}"/>` + T(W - 178, 21 + i * 16, p.name, { fs: 11, a: 'start' }); });
     return s;
   }
   function runQ(method, x0, a, b, p, n) {
@@ -247,7 +247,7 @@
       let pts = []; for (let z = -4; z <= 4.001; z += 0.05) pts.push(`${X(z).toFixed(1)},${Y(f(z)).toFixed(1)}`);
       b += `<polyline points="${pts.join(' ')}" fill="none" stroke="${C.sky}" stroke-width="2"/>` + T(ox + W / 2, 14, nm, { fs: 13, w: 700 });
     });
-    b += T(10, 150, '가로축 z ∈ [−4, 4]. Sigmoid 출력 (0, 1), Tanh (−1, 1), ReLU [0, ∞). Step 은 0 에서 끊겨서 미분이 안 돼 역전파에 못 써요.', { fs: 12, a: 'start', c: C.mute });
+    b += T(295, 152, '가로축 z ∈ [−4, 4]', { fs: 12, c: C.mute });
     return svg(590, 160, b, 590);
   };
 
@@ -267,7 +267,7 @@
     const showBack = el.dataset.back;
     let b = nnDef;
     const P = { x1: [50, 60], x2: [50, 200], h1: [250, 60], h2: [250, 200], o1: [450, 60], o2: [450, 200] };
-    const E = [['x1', 'h1', 'W₁ = 0.3', 0.25], ['x2', 'h1', 'W₂ = 0.25', 0.2], ['x1', 'h2', 'W₃ = 0.4', 0.2], ['x2', 'h2', 'W₄ = 0.35', 0.25], ['h1', 'o1', 'W₅ = 0.45', 0.25], ['h2', 'o1', 'W₆ = 0.4', 0.2], ['h1', 'o2', 'W₇ = 0.7', 0.2], ['h2', 'o2', 'W₈ = 0.6', 0.25]];
+    const E = [['x1', 'h1', 'W₁ = 0.3', 0.25], ['x2', 'h1', 'W₂ = 0.25', 0.35], ['x1', 'h2', 'W₃ = 0.4', 0.2], ['x2', 'h2', 'W₄ = 0.35', 0.25], ['h1', 'o1', 'W₅ = 0.45', 0.25], ['h2', 'o1', 'W₆ = 0.4', 0.2], ['h1', 'o2', 'W₇ = 0.7', 0.2], ['h2', 'o2', 'W₈ = 0.6', 0.25]];
     E.forEach(([a, c, lab, t]) => {
       const [x1, y1] = P[a], [x2, y2] = P[c], hi = showBack && lab.startsWith('W₅');
       b += `<line x1="${x1 + 22}" y1="${y1}" x2="${x2 - 24}" y2="${y2}" stroke="${hi ? C.or : '#3d7a74'}" stroke-width="${hi ? 3 : 1.3}" marker-end="url(#nn)"/>`;
@@ -337,6 +337,72 @@
     b += T(290, 160, '=', { fs: 20 }) + gridM(310, 128, tot, 30, () => true, '', { hc: C.yel, bold: 1 });
     b += T(50, 316, 'Input (3×3×3)', { fs: 12 }) + T(148, 316, 'Kernel (3×2×2)', { fs: 12 }) + T(330, 316, 'Output (1×2×2)', { fs: 12 });
     return svg(400, 325, b, 400);
+  };
+
+
+  /* ---------- 12장 ---------- */
+  F.cartpole = () => {
+    let b = `<line x1="20" y1="150" x2="440" y2="150" stroke="#999" stroke-width="2"/>`;
+    b += `<rect x="200" y="132" width="60" height="22" rx="3" fill="${C.ink}"/>`;
+    b += `<line x1="230" y1="134" x2="262" y2="40" stroke="#b07b54" stroke-width="8" stroke-linecap="round"/>`;
+    b += `<path d="M230,70 A64,64 0 0,1 252,74" fill="none" stroke="${C.si}" stroke-width="1.5"/>` + T(258, 62, 'θ 막대 각도', { fs: 12, a: 'start', c: C.si });
+    b += `<line x1="230" y1="134" x2="230" y2="40" stroke="#bbb" stroke-dasharray="4 3"/>`;
+    b += T(230, 176, '카트 위치 x', { fs: 12 });
+    b += `<line x1="150" y1="143" x2="195" y2="143" stroke="${C.sky}" stroke-width="3" marker-end="url(#cp)"/><line x1="310" y1="143" x2="265" y2="143" stroke="${C.sky}" stroke-width="3" marker-end="url(#cp)"/>`;
+    b += T(130, 132, '행동 1: 오른쪽으로 밀기', { fs: 11.5, c: C.sky }) + T(335, 132, '행동 0: 왼쪽으로 밀기', { fs: 11.5, c: C.sky });
+    b += `<line x1="38" y1="150" x2="38" y2="140" stroke="#dc2626" stroke-width="2"/><line x1="422" y1="150" x2="422" y2="140" stroke="#dc2626" stroke-width="2"/>` + T(38, 196, '−2.4', { fs: 11, c: '#dc2626' }) + T(422, 196, '+2.4', { fs: 11, c: '#dc2626' });
+    return svg(460, 205, arrowDef('cp', C.sky) + b, 460);
+  };
+  F.epsanneal = () => {
+    const X = f => 50 + f / 2.2 * 360, Y = e => 20 + (1.05 - e) / 1.05 * 130;
+    let b = `<line x1="50" y1="150" x2="420" y2="150" stroke="#777"/><line x1="50" y1="20" x2="50" y2="150" stroke="#777"/>`;
+    b += `<polyline points="${X(0)},${Y(1)} ${X(1)},${Y(0.1)} ${X(2.2)},${Y(0.1)}" fill="none" stroke="${C.sky}" stroke-width="2.5"/>`;
+    [0, 0.5, 1, 1.5, 2].forEach(f => b += T(X(f), 166, f === 0 ? '0' : (f * 1000) + 'K', { fs: 11, c: C.mute }));
+    b += T(44, Y(1) + 4, '1.0', { fs: 11, a: 'end' }) + T(44, Y(0.1) + 4, '0.1', { fs: 11, a: 'end' }) + T(420, 140, '프레임 수', { fs: 11, a: 'end', c: C.mute }) + T(60, 16, 'ε', { fs: 13, it: 1 });
+    b += T(X(0.55), Y(0.55) - 8, '선형 감소', { fs: 12, a: 'start', c: C.sky }) + T(X(1.6), Y(0.1) - 8, '이후 0.1 고정', { fs: 12, c: C.sky });
+    return svg(440, 175, b, 440);
+  };
+  F.atarinet = () => {
+    const L = [['4×84×84', '입력 (흑백 4프레임)', 70, 70], ['32×20×20', 'Conv1', 52, 52], ['64×9×9', 'Conv2', 36, 36], ['64×7×7', 'Conv3', 30, 30], ['512', 'FC 512', 10, 90], ['18', '행동별 Q', 10, 40]];
+    let b = '', x = 20;
+    L.forEach(([sz, nm, w, h], i) => {
+      const y = 95 - h / 2;
+      b += `<rect x="${x + 6}" y="${y - 6}" width="${w}" height="${h}" fill="#eee" stroke="#888"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${i < 4 ? '#f6f6f6' : '#e7f0fb'}" stroke="#555"/>`;
+      b += T(x + w / 2 + 3, 30, sz, { fs: 11.5, w: 700 }) + T(x + w / 2 + 3, 170, nm, { fs: 11 });
+      if (i < L.length - 1) b += `<line x1="${x + w + 10}" y1="95" x2="${x + w + 34}" y2="95" stroke="#555" marker-end="url(#at)"/>`;
+      x += w + 44;
+    });
+    x += 20;
+    return svg(x, 182, arrowDef('at', '#555') + b, x);
+  };
+  F.dqnloop = () => {
+    let b = arrowDef('dq', '#555');
+    const box = (x, y, w, h, t, sub, f, st) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${f}" stroke="${st}" stroke-width="1.8"/>` + T(x + w / 2, y + 22, t, { fs: 13.5, w: 700 }) + T(x + w / 2, y + 40, sub, { fs: 11, c: C.mute });
+    b += box(20, 20, 150, 50, '환경 (CartPole)', 'env.step(action)', '#f1f1f1', '#777');
+    b += box(240, 20, 170, 50, 'Replay buffer', 'deque(maxlen=10000)', '#fff8e6', '#e0a326');
+    b += box(240, 130, 170, 50, 'qnet (w)', '매 업데이트 학습', '#eaf2ff', C.sky);
+    b += box(470, 130, 170, 50, 'qnet_target (w′)', '20 에피소드마다 복사', '#f3ecfb', C.pu);
+    const ar = (d, lab, lx, ly, o = {}) => `<path d="${d}" fill="none" stroke="${o.c || '#555'}" stroke-width="1.8" ${o.dash ? 'stroke-dasharray="5 4"' : ''} marker-end="url(#dq)"/>` + T(lx, ly, lab, { fs: 11.5, a: o.a || 'middle', c: o.c || C.ink });
+    b += ar('M170,45 L238,45', '(s, a, r, s′, done) 저장', 204, 38);
+    b += ar('M325,70 L325,128', '무작위 32개 뽑기', 332, 103, { a: 'start' });
+    b += ar('M555,128 C555,90 470,85 412,72', '', 0, 0);
+    b += T(500, 100, 'next_q = max Q_target(s′)', { fs: 11.5, a: 'start', c: C.pu });
+    b += ar('M412,165 L468,165', 'sync_qnet()', 440, 200, { dash: 1, c: C.pu });
+    b += ar('M240,155 C150,155 95,130 95,72', 'ε-greedy 로 행동', 120, 120, { a: 'start', c: C.sky });
+    b += T(330, 225, 'loss = MSE( q_w(s, a),  r + γ(1 − done)·max q_w′(s′, ·) )', { fs: 12.5, w: 700 });
+    return svg(660, 240, b, 660);
+  };
+  F.dueling = () => {
+    let b = arrowDef('du', '#555');
+    const blk = (x, y, w, h, f) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" stroke="#555"/>`;
+    const trunk = (ox, oy) => blk(ox, oy, 40, 60, '#f6f6f6') + blk(ox + 55, oy + 8, 30, 44, '#dbe8f6') + blk(ox + 100, oy + 12, 24, 36, '#dbe8f6');
+    b += T(110, 20, 'DQN', { fs: 13, w: 700 }) + trunk(20, 60) + blk(170, 50, 14, 80, '#f5c6c0') + `<line x1="145" y1="90" x2="168" y2="90" stroke="#555" marker-end="url(#du)"/>` + T(177, 150, 'Q(s, a)', { fs: 12 });
+    b += T(420, 20, 'Dueling DQN', { fs: 13, w: 700 }) + trunk(290, 60);
+    b += blk(450, 30, 14, 40, '#f5c6c0') + blk(450, 110, 14, 40, '#f5c6c0') + `<line x1="415" y1="85" x2="448" y2="52" stroke="#555" marker-end="url(#du)"/><line x1="415" y1="95" x2="448" y2="128" stroke="#555" marker-end="url(#du)"/>`;
+    b += T(470, 46, 'V(s) 가치 함수', { fs: 12, a: 'start', c: C.gr }) + T(470, 150, 'A(s, a) 어드밴티지', { fs: 12, a: 'start', c: C.gr });
+    b += `<line x1="466" y1="50" x2="540" y2="85" stroke="${C.gr}" stroke-width="2"/><line x1="466" y1="130" x2="540" y2="95" stroke="${C.gr}" stroke-width="2"/>` + `<circle cx="545" cy="90" r="9" fill="#fff" stroke="${C.gr}" stroke-width="2"/>` + T(545, 95, '+', { fs: 14 });
+    b += blk(570, 50, 14, 80, '#f5c6c0') + `<line x1="555" y1="90" x2="568" y2="90" stroke="#555" marker-end="url(#du)"/>` + T(577, 150, 'Q(s, a)', { fs: 12 });
+    return svg(640, 165, b, 640);
   };
 
   window.RL_FIGS = F;

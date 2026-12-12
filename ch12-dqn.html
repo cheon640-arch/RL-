@@ -8,10 +8,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,400..700,0..100,0..1&family=Gaegu:wght@400;700&family=Geist:wght@400;500&family=Gowun+Dodum&family=JetBrains+Mono&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
-<link rel="stylesheet" href="assets/style.css?v=2">
+<link rel="stylesheet" href="assets/style.css?v=4">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
-<script defer src="assets/app.js"></script>
+<script defer src="assets/app.js?v=2"></script>
+<script defer src="assets/figs.js?v=6"></script>
 <script defer src="assets/widgets.js"></script>
 <script defer src="assets/widgets2.js?v=4"></script>
 <script defer src="assets/anim.js"></script>
@@ -35,111 +36,227 @@
 
 <h2 class="part-title"><small>part 1</small>neural q-learning</h2>
 
-<section class="card tint" id="cartpole" data-toc="CartPole 환경">
+<section class="card tint" id="cartpole" data-toc="Deep RL · CartPole 환경">
   <h2>CartPole-v0 <span class="ko">막대 세우기</span></h2>
   <span class="slide-ref">p.2 – 3</span>
+  <p><b>p.2</b>: 10장 근사 함수 종류 중 "(Deep) neural nets often perform quite well" → <b>Deep RL</b> = 함수 근사에 깊은 신경망을 쓰는 강화학습.</p>
+  <figure class="fig" data-fig="cartpole"><figcaption>p.3 그림 다시 그리기: 카트를 좌우로 밀어서 위에 세운 막대가 넘어지지 않게 하는 환경.</figcaption></figure>
   <div class="tbl-wrap"><table class="t">
     <tbody>
-      <tr><td><b>상태</b> (연속 4개)</td><td>카트 위치 [−4.8, 4.8], 카트 속도 (−∞, ∞), 막대 각도 [−24°, 24°], 막대 끝 각속도 (−∞, ∞)</td></tr>
-      <tr><td><b>행동</b></td><td>0 / 1: 카트를 왼쪽 / 오른쪽으로 밀기</td></tr>
-      <tr><td><b>보상</b></td><td>매 스텝 +1 (종료 스텝 포함)</td></tr>
-      <tr><td><b>종료</b></td><td>|막대 각도| > 12° 또는 |카트 위치| > 2.4 또는 에피소드 길이 > 200</td></tr>
+      <tr><td><b>상태</b> (연속 4개)</td><td>카트 위치 [−4.8, 4.8], 카트 속도 [−∞, ∞], 막대 각도 [−24°, 24°], 막대 끝 속도 [−∞, ∞]</td></tr>
+      <tr><td><b>행동</b></td><td>0 또는 1: 카트를 왼쪽 / 오른쪽으로 밀기</td></tr>
+      <tr><td><b>보상</b></td><td>매 스텝 +1 (종료 스텝 포함) → 오래 버틸수록 리턴이 큼</td></tr>
+      <tr><td><b>종료</b></td><td>|막대 각도| > 12° <b>또는</b> |카트 위치| > 2.4 <b>또는</b> 에피소드 길이 > 200</td></tr>
     </tbody>
   </table></div>
-  <p>상태가 연속이라 표(Q-table)를 못 써요 → 신경망 \(q_w\)로 근사.</p>
+  <p>상태가 <b>연속 실수 4개</b>라 표(Q-table)에 칸을 만들 수 없어요 → 신경망 \(q_w\)로 근사 (10장 action-out 방식).</p>
+  <p class="hint">\(\gamma = 1\)이면 리턴 = 버틴 스텝 수. 최대 200 이라 "리턴 200 = 완벽하게 풀었다".</p>
 </section>
 
 <section class="card" id="neural-q" data-toc="Neural Q-learning">
   <h2>Neural Q-learning <span class="ko">구성요소</span></h2>
-  <span class="slide-ref">p.5</span>
+  <span class="slide-ref">p.4 – 5</span>
+  <p>온라인 neural Q-learning 은 이런 것들로 이루어져요:</p>
   <ul>
-    <li>신경망: 관측 \(O_t \mapsto \mathbf q_w\) (<b>action-out</b>: 행동 수만큼 출력)</li>
-    <li>탐험 정책: \(\pi_t = \epsilon\text{-greedy}(\mathbf q_t)\), \(A_t\sim\pi_t\)</li>
-    <li>가중치 업데이트 (Q-learning): \(\Delta w \propto \big(R_{t+1} + \gamma\max_a q_w(S_{t+1},a) - q_w(S_t,A_t)\big)\nabla_w q_w(S_t,A_t)\)</li>
-    <li>옵티마이저: SGD, RMSProp, Adam (07장)</li>
+    <li><b>신경망</b>: 관측 \(O_t \mapsto \mathbf q_w\) (<b>action-out</b>: 상태를 넣으면 행동 수만큼 Q 를 한꺼번에 출력)</li>
+    <li><b>탐험 정책</b>: \(\pi_t = \epsilon\text{-greedy}(\mathbf q_t)\), 그리고 \(A_t\sim\pi_t\)</li>
+    <li><b>가중치 업데이트</b> (예: Q-learning): \(\Delta w \propto \big(R_{t+1} + \gamma\max_a q_w(S_{t+1},a) - q_w(S_t,A_t)\big)\nabla_w q_w(S_t,A_t)\)</li>
+    <li><b>옵티마이저</b>: 손실을 줄이는 SGD, RMSProp, Adam (07장)</li>
   </ul>
-  <p>보통 "손실"로 구현해요. 타깃 부분은 <b>기울기를 멈춰서(stop gradient)</b> semi-gradient가 되게:</p>
-  <div class="eq">\[ L(w) = \frac12\Big(\big\lfloor R_{t+1} + \gamma\max_a q_w(S_{t+1},a)\big\rfloor - q_w(S_t,A_t)\Big)^2, \qquad \lfloor\cdot\rfloor = \text{stop gradient} \]</div>
-  <p>PyTorch에서는 <code>next_qs = q_net(next_state).detach()</code>의 <code>.detach()</code>가 그 역할이에요.</p>
+  <p>보통 업데이트를 <b>"손실(loss)"</b>로 구현해요:</p>
+  <div class="eq">\[ L(w) = \frac12\Big(R_{t+1} + \gamma\big[\!\big[\max_a q_w(S_{t+1},a)\big]\!\big] - q_w(S_t,A_t)\Big)^2 \]</div>
+  <p>\([\![\cdot]\!]\) = <b>stop gradient</b>(기울기를 멈춤): 타깃 쪽은 상수 취급하고 미분하지 않아요. 그래야 \(-\nabla_wL\)이 위의 semi-gradient \(\Delta w\)와 같아져요 (10장 semi-gradient). PyTorch 에서는 <code>.detach()</code>가 이 역할.</p>
+  <div class="prob"><span class="ptitle">미니 예제: 타깃과 손실 계산</span>\(q_w(s,\cdot) = (1.2,\ 0.8)\), 행동 0 을 했고 보상 1, \(q_w(s',\cdot) = (1.5,\ 2.0)\), \(\gamma = 1\). ① 종료가 아닐 때 ② \(s'\)가 종료일 때의 타깃과 MSE 손실은?</div>
+  <div class="sol"><span class="ptitle">풀이</span>
+    ① 타깃 \(= 1 + 1\times\max(1.5, 2.0) = 3.0\), 예측 \(q_w(s, 0) = 1.2\) → <code>MSELoss</code> \(= (3.0 - 1.2)^2 = 3.24\). 기울기는 \(q_w(s,0)\)을 3.0 쪽으로 <b>올리는</b> 방향.<br>
+    ② 종료면 다음 가치가 없으니 타깃 \(= 1 + 0 = 1\) → 손실 \((1 - 1.2)^2 = 0.04\), \(q_w(s,0)\)을 조금 <b>내려요</b>. 코드의 <code>(1 - done)</code>이 이 처리예요.<br>
+    (PyTorch <code>nn.MSELoss</code>는 ½ 없이 평균 제곱. 상수배라 방향은 같아요.)</div>
 </section>
 
-<section class="card" id="code-q" data-toc="코드: QNet · QLearningAgent">
-  <h2>Code <span class="ko">QNet과 QLearningAgent</span></h2>
+<section class="card" id="code-q" data-toc="코드: QNet · QLearningAgent · 학습">
+  <h2>Code <span class="ko">QNet, QLearningAgent, 학습 루프</span></h2>
   <span class="slide-ref">p.6 – 10</span>
-<pre class="code"><span class="k">class</span> QNet(nn.Module):                     <span class="c"># 상태 4 → 64 → 64 → 행동 2</span>
-    <span class="k">def</span> __init__(self, state_size, action_size, hidden_size=64):
-        self.fc1 = nn.Linear(state_size, hidden_size)
-        self.fc2 = nn.Linear(hidden_size, hidden_size)
-        self.fc3 = nn.Linear(hidden_size, action_size)
-    <span class="k">def</span> forward(self, x):
-        x = torch.relu(self.fc1(x)); x = torch.relu(self.fc2(x))
-        <span class="k">return</span> self.fc3(x)                     <span class="c"># 마지막은 활성화 없음 (Q 값은 음수도 가능)</span>
+  <h4>p.6 — Q 함수용 신경망</h4>
+<pre class="code"><span class="k">import</span> torch
+<span class="k">import</span> torch.nn <span class="k">as</span> nn
+<span class="k">import</span> torch.optim <span class="k">as</span> optim
+torch.manual_seed(777)
 
-<span class="k">class</span> QLearningAgent:   <span class="c"># lr=0.001, gamma=1, epsilon=0.1, optimizer=Adam, loss=MSE</span>
-    <span class="k">def</span> get_action(self, state):
-        <span class="k">if</span> torch.rand(1) &lt; self.epsilon: <span class="k">return</span> 무작위 행동
-        <span class="k">return</span> torch.argmax(self.q_net(state)).item()
+<span class="k">class</span> QNet(nn.Module):
+    <span class="k">def</span> __init__(self, state_size, action_size, hidden_size=64):
+        super(QNet, self).__init__()
+        self.fc1 = nn.Linear(state_size, hidden_size)    <span class="c"># 4 → 64</span>
+        self.fc2 = nn.Linear(hidden_size, hidden_size)   <span class="c"># 64 → 64</span>
+        self.fc3 = nn.Linear(hidden_size, action_size)   <span class="c"># 64 → 2 (행동별 Q)</span>
+
+    <span class="k">def</span> forward(self, x):
+        x = torch.relu(self.fc1(x))
+        x = torch.relu(self.fc2(x))
+        <span class="k">return</span> self.fc3(x)          <span class="c"># 마지막엔 활성화 없음: Q 는 아무 실수나 가능</span></pre>
+  <h4>p.7 – 9 — QLearningAgent</h4>
+<pre class="code"><span class="k">class</span> QLearningAgent:
+    <span class="k">def</span> __init__(self, state_size, action_size, lr=0.001, gamma=1, epsilon=0.1):
+        self.gamma = gamma;  self.lr = lr;  self.epsilon = epsilon
+        self.state_size = state_size;  self.action_size = action_size
+        self.q_net = QNet(state_size, action_size)
+        self.optimizer = optim.Adam(self.q_net.parameters(), lr=lr)   <span class="c"># 07장 Adam</span>
+        self.loss_fn = nn.MSELoss()
+
+    <span class="k">def</span> reset(self):                                       <span class="c"># 네트워크·옵티마이저 새로 만들기</span>
+        self.q_net = QNet(self.state_size, self.action_size)
+        self.optimizer = optim.Adam(self.q_net.parameters(), lr=self.lr)
+        self.loss_fn = nn.MSELoss()
+
+    <span class="k">def</span> get_action(self, state):                           <span class="c"># ε-greedy</span>
+        state = torch.FloatTensor([state])
+        <span class="k">if</span> torch.rand(1) &lt; self.epsilon:
+            <span class="k">return</span> torch.randint(0, self.action_size, (1,)).item()   <span class="c"># 확률 ε: 무작위</span>
+        <span class="k">else</span>:
+            q_values = self.q_net(state)
+            <span class="k">return</span> torch.argmax(q_values).item()                       <span class="c"># 확률 1−ε: greedy</span>
+
     <span class="k">def</span> update(self, state, action, reward, next_state, done):
-        next_q = self.q_net(next_state).detach().max()     <span class="c"># 타깃: 기울기 X</span>
+        state = torch.FloatTensor([state])
+        next_state = torch.FloatTensor([next_state])
+        next_qs = self.q_net(next_state).detach()     <span class="c"># stop gradient</span>
+        next_q = next_qs.max()                         <span class="c"># max_a q_w(S′, a)</span>
         target = (1 - int(done)) * self.gamma * next_q + reward
-        q = self.q_net(state)[0, action]
+        qs = self.q_net(state)
+        q = qs[0, action]                              <span class="c"># q_w(S, A)</span>
         loss = self.loss_fn(q, target)
-        self.optimizer.zero_grad(); loss.backward(); self.optimizer.step()</pre>
-  <ul><li><code>(1 − done)</code>: 종료 상태의 다음 가치는 0.</li><li>학습 루프: 매 스텝 <code>get_action → env.step → update</code> (한 전이 쓰고 버림).</li></ul>
-  <div class="note"><span class="hand">무엇이 문제?</span>① 연속된 전이끼리 강하게 상관(i.i.d. 아님) ② 타깃을 만드는 네트워크가 매 스텝 바뀜(쫓아가는 과녁) ③ off-policy + 부트스트래핑 + 비선형 근사 = deadly triad. 실제로 CartPole 학습 곡선이 크게 출렁여요.</div>
+        self.optimizer.zero_grad()
+        loss.backward()
+        self.optimizer.step()</pre>
+  <h4>p.10 — 학습</h4>
+<pre class="code">env = gym.make(<span class="s">'CartPole-v0'</span>, render_mode=<span class="s">'human'</span>)
+agent = QLearningAgent(4, 2)          <span class="c"># 상태 4개, 행동 2개</span>
+reward_history = []
+<span class="k">for</span> episode <span class="k">in</span> range(1000):
+    total_reward = 0
+    state, _ = env.reset()
+    <span class="k">while</span> True:
+        action = agent.get_action(state)
+        next_state, reward, terminated, truncated, info = env.step(action)
+        done = terminated <span class="k">or</span> truncated
+        agent.update(state, action, reward, next_state, done)   <span class="c"># 전이 1개로 바로 업데이트, 그리고 버림</span>
+        <span class="k">if</span> done: <span class="k">break</span>
+        state = next_state
+        total_reward += reward
+    reward_history.append(total_reward)
+env.close()</pre>
+  <div class="note"><span class="hand">무엇이 문제?</span>① 연속된 전이끼리 강하게 상관(i.i.d. 아님) ② 타깃을 만드는 네트워크가 매 스텝 바뀜(움직이는 과녁) ③ off-policy(Q-learning) + 부트스트래핑 + 비선형 근사 = 10장의 <b>deadly triad</b>. p.21 학습 곡선에서 Neural Q-learning 은 리턴이 크게 출렁여요.</div>
 </section>
 
 <h2 class="part-title"><small>part 2</small>deep q-network</h2>
 
 <section class="card" id="dqn" data-toc="DQN의 두 가지 장치">
   <h2>DQN <span class="ko">Mnih et al. (2013, 2015)</span></h2>
-  <span class="slide-ref">p.12 – 13</span>
+  <span class="slide-ref">p.11 – 13</span>
+  <p>DQN 에 들어가는 것 (빨간 두 줄이 Neural Q-learning 에 <b>추가</b>된 것):</p>
   <ul>
     <li>신경망 \(O_t \mapsto \mathbf q_w\) (action-out), ε-greedy 탐험</li>
-    <li><b>Replay buffer</b>: 전이 \((S_i, A_i, R_{i+1}, S_{i+1})\)를 저장하고 <b>무작위 미니배치</b>로 샘플 → 상관 깨기, 데이터 재사용</li>
-    <li><b>Target network</b> \(w'\): 타깃은 \(w'\)로 계산하고, \(w' \leftarrow w\)는 가끔만(예: 10000 스텝마다) 복사</li>
+    <li><b style="color:#dc2626">Replay buffer</b>: 과거 전이 \((S_i, A_i, R_{i+1}, S_{i+1})\)를 저장하고 무작위로 뽑아 씀</li>
+    <li><b style="color:#dc2626">Target network 파라미터 \(w'\)</b></li>
+    <li>\(w\)에 대한 Q-learning 업데이트 (replay 와 target network 사용): \[ \Delta w \propto \Big(R_{t+1} + \gamma\max_a q_{w'}(S_{t+1},a) - q_w(S_t,A_t)\Big)\nabla_w q_w(S_t,A_t) \]</li>
+    <li><b style="color:#dc2626">\(w'_t \leftarrow w_t\)는 가끔만</b> (예: 10000 스텝마다)</li>
+    <li>손실을 줄이는 옵티마이저 (SGD, RMSProp, Adam)</li>
   </ul>
-  <div class="eq">\[ \Delta w \propto \Big(R_{t+1} + \gamma\max_a q_{w'}(S_{t+1},a) - q_w(S_t,A_t)\Big)\nabla_w q_w(S_t,A_t) \]</div>
+  <figure class="fig" data-fig="dqnloop"><figcaption>DQN 한 바퀴: 경험을 버퍼에 쌓고, 무작위 미니배치를 뽑아, 타깃은 고정된 \(w'\)로 계산해서 \(w\)만 학습. \(w'\)는 가끔 \(w\)를 복사.</figcaption></figure>
   <div class="tbl-wrap"><table class="t">
-    <thead><tr><th>장치</th><th>약하게 만드는 것 (deadly triad 중)</th></tr></thead>
+    <thead><tr><th>장치</th><th>무엇을 해결하나</th></tr></thead>
     <tbody>
-      <tr><td>Replay buffer</td><td>off-policy 학습의 영향, 데이터 상관 (그리고 부트스트래핑의 영향)</td></tr>
-      <tr><td>Target network</td><td>부트스트래핑의 영향 (과녁을 잠시 고정)</td></tr>
+      <tr><td>Replay buffer</td><td>연속 데이터의 <b>상관을 깨고</b>(무작위 샘플), 옛 데이터를 <b>재사용</b>. (p.13 [Remind] 10장 experience replay: "batch learning 의 한 형태, 정책이 바뀌면 off-policy 데이터가 됨에 주의")</td></tr>
+      <tr><td>Target network</td><td>과녁(타깃)을 한동안 <b>고정</b>해서 "쫓아가면 도망가는 타깃" 문제를 줄임</td></tr>
     </tbody>
   </table></div>
-  <p>둘 다 RL을 <b>지도학습처럼</b> 보이게 해요. 꼭 필요한 건 아니지만 DQN에는 도움이 됐어요.</p>
+  <p>Replay 와 target network 는 RL 을 <b>지도학습처럼</b> 보이게 만들어요 (고정된 데이터셋, 고정된 정답). 둘 다 꼭 필요한 건 아니지만 DQN 에는 도움이 됐어요.</p>
 </section>
 
 <section class="card" id="code-dqn" data-toc="코드: ReplayBuffer · DQNAgent">
   <h2>Code <span class="ko">ReplayBuffer와 DQNAgent</span></h2>
   <span class="slide-ref">p.14 – 20</span>
-<pre class="code"><span class="k">class</span> ReplayBuffer:
-    <span class="k">def</span> __init__(self, buffer_size, batch_size):
-        self.buffer = deque(maxlen=buffer_size)      <span class="c"># 가득 차면 가장 오래된 것부터 밀려남</span>
-    <span class="k">def</span> add(self, s, a, r, s2, done): self.buffer.append((s, a, r, s2, done))
-    <span class="k">def</span> get_batch(self):
-        data = random.sample(self.buffer, self.batch_size)   <span class="c"># 균등 무작위 샘플</span>
-        ...  <span class="c"># state, action, reward, next_state, done 텐서로</span>
+  <h4>p.14 – 15 — ReplayBuffer</h4>
+<pre class="code"><span class="k">from</span> collections <span class="k">import</span> deque
+<span class="k">import</span> random
+<span class="k">import</span> numpy <span class="k">as</span> np
 
-<span class="k">class</span> DQNAgent:   <span class="c"># buffer_size=10000, batch_size=32, qnet + qnet_target</span>
-    <span class="k">def</span> sync_qnet(self): self.qnet_target = copy.deepcopy(self.qnet)
+<span class="k">class</span> ReplayBuffer:
+    <span class="k">def</span> __init__(self, buffer_size, batch_size):
+        self.buffer = deque(maxlen=buffer_size)     <span class="c"># 가득 차면 가장 오래된 것부터 밀려남</span>
+        self.batch_size = batch_size
+
+    <span class="k">def</span> add(self, state, action, reward, next_state, done):
+        data = (state, action, reward, next_state, done)
+        self.buffer.append(data)
+
+    <span class="k">def</span> __len__(self):
+        <span class="k">return</span> len(self.buffer)
+
+    <span class="k">def</span> get_batch(self):
+        data = random.sample(self.buffer, self.batch_size)          <span class="c"># 균등 무작위로 batch_size 개</span>
+        state = torch.FloatTensor(np.stack([x[0] <span class="k">for</span> x <span class="k">in</span> data]))
+        action = np.array([x[1] <span class="k">for</span> x <span class="k">in</span> data])
+        reward = torch.FloatTensor(np.array([x[2] <span class="k">for</span> x <span class="k">in</span> data]))
+        next_state = torch.FloatTensor(np.array([x[3] <span class="k">for</span> x <span class="k">in</span> data]))
+        done = torch.FloatTensor(np.array([x[4] <span class="k">for</span> x <span class="k">in</span> data]).astype(np.int32))
+        <span class="k">return</span> state, action, reward, next_state, done</pre>
+  <h4>p.16 – 19 — DQNAgent</h4>
+<pre class="code"><span class="k">class</span> DQNAgent:
+    <span class="k">def</span> __init__(self, state_size, action_size, lr=0.001, gamma=1, epsilon=0.1,
+                 buffer_size=10000, batch_size=32):
+        ...  <span class="c"># gamma, lr, epsilon, sizes 저장</span>
+        self.replay_buffer = ReplayBuffer(self.buffer_size, self.batch_size)
+        self.qnet = QNet(state_size, action_size)           <span class="c"># w  (학습)</span>
+        self.qnet_target = QNet(state_size, action_size)    <span class="c"># w′ (타깃 계산용)</span>
+        self.optimizer = optim.Adam(self.qnet.parameters(), lr=lr)   <span class="c"># qnet 만 학습</span>
+        self.loss_fn = nn.MSELoss()
+
+    <span class="k">def</span> sync_qnet(self):
+        self.qnet_target = copy.deepcopy(self.qnet)         <span class="c"># w′ ← w</span>
+
+    <span class="k">def</span> get_action(self, state):   <span class="c"># QLearningAgent 와 같은 ε-greedy (qnet 사용)</span>
+        ...
+
     <span class="k">def</span> update(self, state, action, reward, next_state, done):
         self.replay_buffer.add(state, action, reward, next_state, done)
-        <span class="k">if</span> len(self.replay_buffer) &lt; self.batch_size: <span class="k">return</span>   <span class="c"># 배치만큼 쌓일 때까지 대기</span>
+        <span class="k">if</span> len(self.replay_buffer) &lt; self.batch_size:
+            <span class="k">return</span>                                          <span class="c"># 32개 쌓일 때까지 학습 안 함</span>
         state, action, reward, next_state, done = self.replay_buffer.get_batch()
-        next_q = self.qnet_target(next_state).detach().max(dim=1).values   <span class="c"># 타깃 네트워크!</span>
+        next_qs = self.qnet_target(next_state).detach()     <span class="c"># 타깃 네트워크 w′!</span>
+        next_q = next_qs.max(dim=1).values                  <span class="c"># 배치의 각 행마다 max</span>
         target = (1 - done) * self.gamma * next_q + reward
-        q = self.qnet(state)[torch.arange(self.batch_size), action]
+        qs = self.qnet(state)
+        q = qs[torch.arange(self.batch_size), action]       <span class="c"># 각 행에서 실제로 한 행동의 Q</span>
         loss = self.loss_fn(q, target)
-        self.optimizer.zero_grad(); loss.backward(); self.optimizer.step()
-
-<span class="c"># 학습 루프: sync_interval = 20 에피소드마다 agent.sync_qnet()</span></pre>
+        self.optimizer.zero_grad()
+        loss.backward()
+        self.optimizer.step()</pre>
+  <h4>p.20 — 학습</h4>
+<pre class="code">sync_interval = 20
+agent = DQNAgent(4, 2)
+<span class="k">for</span> episode <span class="k">in</span> range(1000):
+    state, _ = env.reset()
+    <span class="k">while</span> True:
+        action = agent.get_action(state)
+        next_state, reward, terminated, truncated, info = env.step(action)
+        done = terminated <span class="k">or</span> truncated
+        agent.update(state, action, reward, next_state, done)
+        <span class="k">if</span> done: <span class="k">break</span>
+        state = next_state
+    <span class="k">if</span> episode % sync_interval == 0:
+        agent.sync_qnet()                                  <span class="c"># 20 에피소드마다 w′ ← w</span></pre>
+  <div class="prob"><span class="ptitle">예제: 미니배치 3개로 타깃 계산</span>\(\gamma = 1\). 버퍼에서 뽑은 3개 전이의 행동 <code>action = [0, 1, 1]</code>, 보상 <code>reward = [1, 1, 1]</code>, <code>done = [0, 0, 1]</code>. <code>qnet(state)</code> \(= \begin{bmatrix}2.0&1.0\\0.5&1.5\\3.0&0.2\end{bmatrix}\), <code>qnet_target(next_state)</code> \(= \begin{bmatrix}1.0&2.5\\0.8&0.6\\4.0&5.0\end{bmatrix}\). <code>q</code>, <code>target</code>, <code>loss</code>는?</div>
+  <div class="sol"><span class="ptitle">풀이</span>
+    <b>next_q</b> = 행마다 max (타깃 네트워크): \((2.5,\ 0.8,\ 5.0)\)<br>
+    <b>target</b> = \((1 - \text{done})\times1\times\text{next\_q} + \text{reward} = (2.5 + 1,\ 0.8 + 1,\ 0 + 1) = (3.5,\ 1.8,\ 1)\) — 셋째는 종료라 5.0 을 무시<br>
+    <b>q</b> = <code>qs[arange(3), action]</code> = (0행 0열, 1행 1열, 2행 1열) = \((2.0,\ 1.5,\ 0.2)\)<br>
+    <b>loss</b> = 평균 제곱 \(= \frac{(3.5-2)^2 + (1.8-1.5)^2 + (1-0.2)^2}{3} = \frac{2.25 + 0.09 + 0.64}{3} = 0.993\)</div>
   <div class="tbl-wrap"><table class="t">
     <thead><tr><th></th><th>Neural Q-learning</th><th>DQN</th></tr></thead>
     <tbody>
-      <tr><td>한 번 업데이트에 쓰는 데이터</td><td>방금 전이 1개</td><td>버퍼에서 뽑은 32개 미니배치</td></tr>
+      <tr><td>한 번 업데이트에 쓰는 데이터</td><td>방금 전이 1개 (쓰고 버림)</td><td>버퍼에서 뽑은 32개 미니배치 (재사용)</td></tr>
       <tr><td>타깃의 max 를 계산하는 네트워크</td><td>지금 학습 중인 <code>q_net</code></td><td>고정된 <code>qnet_target</code> (20 에피소드마다 동기화)</td></tr>
-      <tr><td>학습 곡선</td><td>크게 출렁임</td><td>훨씬 안정적</td></tr>
+      <tr><td>p.21 학습 곡선 (1000 에피소드)</td><td>리턴이 0~500 사이로 크게 출렁임</td><td>여전히 흔들리지만 더 안정적으로 높은 리턴</td></tr>
     </tbody>
   </table></div>
   <div data-widget="dqntarget"></div>
@@ -148,27 +265,37 @@
 <section class="card" id="atari" data-toc="아타리 논문의 요령">
   <h2>Playing Atari with Deep RL (2013) <span class="ko">실전 요령</span></h2>
   <span class="slide-ref">p.22</span>
+  <figure class="fig" data-fig="atarinet"><figcaption>p.22 네트워크 다시 그리기: 84×84 흑백 화면 4장 → 합성곱 3층(11장 CNN) → 완전연결 512 → 행동 18개의 Q 값 (action-out).</figcaption></figure>
   <ul>
-    <li><b>4-frame stacking</b>: 프레임 한 장은 속도를 모름 → 최근 4장을 쌓아 근사적으로 마르코프 상태로</li>
-    <li><b>전처리</b>: 입력 차원 축소 — 흑백, 다운샘플링, 자르기, 정규화</li>
-    <li><b>ε-annealing</b>: 처음 100만 프레임 동안 ε을 1.0 → 0.1로 선형 감소, 이후 0.1 고정 (05장 GLIE 감각)</li>
-    <li><b>Reward clipping</b>: 오차 미분의 크기를 제한 → 여러 게임에 같은 학습률을 쓰기 쉬움</li>
+    <li><b>근사적으로 마르코프한 상태: 4-frame stacking</b> — 화면 한 장으로는 공이 어느 쪽으로 움직이는지(속도) 몰라요 → 최근 4장을 쌓아서 입력</li>
+    <li><b>전처리</b>: 입력 차원을 줄이려고 흑백 변환, 다운샘플링, 자르기(cropping), 정규화</li>
+    <li><b>ε-annealing</b>: 처음 100만 프레임 동안 ε 을 1.0 → 0.1 로 선형 감소, 그 뒤 0.1 고정 (처음엔 탐험 위주, 점점 활용)</li>
+    <li><b>Reward clipping</b>: 보상을 일정 범위로 잘라 오차 미분의 크기를 제한 → 게임마다 점수 단위가 달라도 같은 학습률을 쓰기 쉬움</li>
   </ul>
+  <figure class="fig" data-fig="epsanneal"><figcaption>p.22 오른쪽 그래프 다시 그리기: ε 스케줄.</figcaption></figure>
+  <div class="sol"><span class="ptitle">계산 예: 50만 프레임에서의 ε</span>\(\epsilon = 1.0 - (1.0 - 0.1)\times\frac{500{,}000}{1{,}000{,}000} = 1.0 - 0.45 = 0.55\). 150만 프레임이면 이미 100만을 넘었으니 0.1.</div>
 </section>
 
 <section class="card" id="ext" data-toc="Double DQN · PER · Dueling">
   <h2>Expansions of DQN <span class="ko">세 가지 개선</span></h2>
-  <span class="slide-ref">p.24</span>
-  <h4>Double DQN — Q 값 과대평가 줄이기</h4>
+  <span class="slide-ref">p.23 – 24</span>
+  <h4>① Double DQN — Q 값 과대평가(overestimation bias) 줄이기</h4>
   <div class="eq">\[ \Delta w \propto \Big(R_{t+1} + \gamma\,q_{w'}\big(S_{t+1},\ \arg\max_a q_w(S_{t+1},a)\big) - q_w(S_t,A_t)\Big)\nabla_w q_w(S_t,A_t) \]</div>
-  <p>행동 <b>고르기</b>는 온라인 \(w\), 그 행동의 <b>평가</b>는 타깃 \(w'\). 같은 네트워크로 고르고 평가하면 노이즈가 큰 쪽을 골라 위로 치우쳐요.</p>
-  <h4>Prioritized Experience Replay (PER) — 균등 샘플링의 비효율</h4>
-  <div class="eq">\[ \delta_i = R + \gamma\max_a q_{w'}(S',a) - q_w(S,A), \qquad p_i = \frac{(|\delta_i| + \epsilon)^\alpha}{\sum_{k}(|\delta_k| + \epsilon)^\alpha} \]</div>
-  <p>TD 오차가 큰(배울 게 많은) 경험을 더 자주 뽑아요. \(\alpha = 0\)이면 균등, \(\epsilon\)은 오차 0인 경험도 가끔 뽑히게.</p>
+  <p>행동을 <b>고르는</b> 건 온라인 \(w\), 그 행동을 <b>평가</b>하는 건 타깃 \(w'\). 같은 네트워크로 고르고 평가하면, 우연히 크게 추정된(노이즈) 행동이 뽑히고 그 큰 값이 그대로 타깃이 돼서 위로 치우쳐요.</p>
+  <div class="prob"><span class="ptitle">예제</span>\(R = 0\), \(\gamma = 0.9\), \(q_w(S',\cdot) = (2.0,\ 1.5)\), \(q_{w'}(S',\cdot) = (1.0,\ 1.8)\). DQN 타깃과 Double DQN 타깃은?</div>
+  <div class="sol"><span class="ptitle">풀이</span>DQN: \(0 + 0.9\times\max_a q_{w'}(S',a) = 0.9\times1.8 = 1.62\).<br>Double DQN: \(\arg\max_a q_w(S',a) = \) 행동 0 (2.0) → 평가는 \(q_{w'}(S', 0) = 1.0\) → \(0.9\times1.0 = 0.9\). 두 네트워크가 "둘 다 높다"고 동의해야 높은 타깃이 나와서 덜 부풀려져요.</div>
+  <h4>② Prioritized Experience Replay (PER) — 균등 샘플링의 비효율</h4>
+  <div class="eq">\[ \delta_i = \Big|R_t + \gamma\max_a q_{w'}(S_{t+1},a) - q_w(S_t,A_t)\Big|, \qquad p_i = \frac{(\delta_i + \epsilon)^\alpha}{\sum_{k=0}^{N}(\delta_k + \epsilon)^\alpha}\ : i\text{번째 경험을 뽑을 확률} \]</div>
+  <p>TD 오차가 큰(= 아직 배울 게 많은) 경험을 더 자주 뽑아요. \(\alpha = 0\)이면 균등, \(\epsilon\)은 오차 0 인 경험도 가끔 뽑히게.</p>
+  <div class="prob"><span class="ptitle">예제</span>버퍼에 경험 3개, \(\delta = (2,\ 1,\ 0)\), \(\epsilon = 0.1\). ① \(\alpha = 1\) ② \(\alpha = 0.5\)일 때 \(p_i\)는?</div>
+  <div class="sol"><span class="ptitle">풀이</span>① \((2.1,\ 1.1,\ 0.1)\), 합 3.3 → \(p = (0.636,\ 0.333,\ 0.030)\).<br>② \(\sqrt{\cdot}\): \((1.449,\ 1.049,\ 0.316)\), 합 2.814 → \(p = (0.515,\ 0.373,\ 0.112)\). α 를 줄이면 균등 쪽으로 가까워져요.</div>
   <div data-widget="per"></div>
-  <h4>Dueling DQN — 비효율적인 Q 업데이트</h4>
-  <div class="eq">\[ Q^\pi(s,a) = V^\pi(s) + \Big(A^\pi(s,a) - \sum_{a'}\pi(a'|s)A^\pi(s,a')\Big) \]</div>
-  <p>네트워크를 상태가치 \(V\) 줄기와 advantage \(A\) 줄기로 나눠요. 어떤 행동을 했든 \(V\)가 매번 업데이트돼서 모든 행동의 Q가 같이 좋아져요. 평균을 빼는 건 \(V\)와 \(A\)를 하나로 정하기(식별성) 위해서예요.</p>
+  <h4>③ Dueling DQN — 비효율적인 Q 업데이트</h4>
+  <div class="eq">\[ Q_\pi(s,a) = V_\pi(s) + \Big(A_\pi(s,a) - \sum_{a'}\pi(a'|s)A_\pi(s,a')\Big) \]</div>
+  <figure class="fig" data-fig="dueling"><figcaption>p.24 그림 다시 그리기: 일반 DQN 은 Q 를 바로 출력, Dueling DQN 은 마지막에 가치 \(V(s)\)와 어드밴티지 \(A(s,a)\) 두 줄기로 나눴다가 합쳐요.</figcaption></figure>
+  <p>어떤 행동을 했든 \(V\) 줄기가 매번 업데이트돼서 <b>모든 행동의 Q 가 함께</b> 좋아져요. (p.24 Pong 그림: 공이 멀리 있을 땐 어떤 행동이든 비슷 → \(V\)만 중요, 공이 가까울 때만 \(A\)가 중요)</p>
+  <div class="prob"><span class="ptitle">예제</span>행동 3개, 균등 정책 \(\pi = (\tfrac13, \tfrac13, \tfrac13)\). ① \(V = 5,\ A = (2, 0, -2)\) ② \(V = 5,\ A = (3, 1, -1)\)일 때 Q 는?</div>
+  <div class="sol"><span class="ptitle">풀이</span>① A 평균 0 → \(Q = 5 + (2, 0, -2) = (7, 5, 3)\).<br>② A 평균 1 → \(Q = 5 + (3-1, 1-1, -1-1) = (7, 5, 3)\) — 같아요! 평균을 빼지 않으면 "V 를 1 줄이고 A 를 1 씩 늘린" 것처럼 같은 Q 를 만드는 (V, A) 조합이 무수히 많아서 V 와 A 를 정할 수 없어요(식별성). 평균을 빼서 하나로 정해요.</div>
   <div data-widget="dueling"></div>
 </section>
 
